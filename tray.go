@@ -52,12 +52,14 @@ func trayIcon() []byte {
 	return append(out, p...)
 }
 
-func runTray(parent context.Context, s Store) error {
-	unlock, e := s.lock("tray")
+// runTray waits up to lockWait for another tray to exit.
+func runTray(parent context.Context, s Store, lockWait time.Duration) error {
+	unlock, e := s.lockTray(parent, lockWait)
 	if e != nil {
 		return e
 	}
 	defer unlock()
+	cleanUpdates(s)
 	c, e := s.read()
 	if e != nil {
 		return e
@@ -170,6 +172,69 @@ func runTray(parent context.Context, s Store) error {
 			return
 		}
 		confirm(a.Name+" deleted", "Its secret key was removed")
+	}
+
+	// The update item checks first, then offers to install what it found.
+	updateItem := &statusLine{text: "Check for updates…"}
+	var updateBusy atomic.Bool
+	var updates sync.WaitGroup
+	var updated atomic.Pointer[installation] // set to restart after quitting
+	found := ""                              // guarded by updateBusy
+	updateStep := func() error {
+		if found == "" {
+			updateItem.SetTitle("Checking for updates…")
+			v, e := latestVersion(ctx)
+			if e != nil {
+				return e
+			}
+			if !newerVersion(v, currentVersion()) {
+				confirm("mikeTOTP is up to date", "Version "+currentVersion())
+				status.SetTitle("Up to date: " + currentVersion())
+				return nil
+			}
+			found = v
+			confirm("mikeTOTP "+v+" is available", "Install it from the menu")
+			return nil
+		}
+		exe, e := os.Executable()
+		if e != nil {
+			return e
+		}
+		i, e := findInstallation(exe)
+		if e != nil {
+			return e
+		}
+		updateItem.SetTitle("Installing " + found + "…")
+		if e = installUpdate(ctx, s, i, found); e != nil {
+			return e
+		}
+		updated.Store(&i)
+		quit <- struct{}{}
+		return nil
+	}
+	update := func() {
+		if ctx.Err() != nil || !updateBusy.CompareAndSwap(false, true) {
+			return
+		}
+		updates.Add(1)
+		go func() {
+			defer updates.Done()
+			e := updateStep()
+			if updated.Load() != nil {
+				return // restarting
+			}
+			if e != nil && ctx.Err() == nil {
+				fmt.Fprintln(os.Stderr, "Update failed:", e)
+				status.SetTitle("Update failed: " + e.Error())
+				confirm("Update failed", e.Error())
+			}
+			if found != "" {
+				updateItem.SetTitle("Install " + found + " and restart")
+			} else {
+				updateItem.SetTitle("Check for updates…")
+			}
+			updateBusy.Store(false)
+		}()
 	}
 
 	// buildMenu creates the whole menu; its goroutines end with menuCtx.
@@ -288,6 +353,10 @@ func runTray(parent context.Context, s Store) error {
 		if loginSupported() {
 			addToggle("Start at login", "Opens mikeTOTP when you log in", loginEnabled, setLogin)
 		}
+		u := systray.AddMenuItem("", "Looks for a new release on GitHub")
+		updateItem.attach(u)
+		u.Enable()
+		onClick(u, update)
 		q := systray.AddMenuItem("Quit", "Exit mikeTOTP")
 		wg.Add(1)
 		go func() {
@@ -349,6 +418,12 @@ func runTray(parent context.Context, s Store) error {
 			<-workerDone
 			<-reloadDone
 			dialogs.Wait()
+			updates.Wait()
+			if i := updated.Load(); i != nil {
+				if e := i.startAgain(); e != nil {
+					fmt.Fprintln(os.Stderr, "Updated, but could not restart:", e)
+				}
+			}
 			systray.Quit()
 		}()
 		go func() {

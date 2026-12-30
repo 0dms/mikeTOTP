@@ -17,11 +17,10 @@ jobs:
             arch: amd64
             os: linux
             cgo: '0'
-          # Linux ARM64 is disabled for now; uncomment to build it again.
-          # - runner: ubuntu-24.04-arm
-          #   arch: arm64
-          #   os: linux
-          #   cgo: '0'
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            os: linux
+            cgo: '0'
           - runner: macos-15-intel
             arch: amd64
             os: darwin
@@ -32,6 +31,10 @@ jobs:
             cgo: '1'
           - runner: windows-2025
             arch: amd64
+            os: windows
+            cgo: '0'
+          - runner: windows-11-arm
+            arch: arm64
             os: windows
             cgo: '0'
     runs-on: ${{ matrix.runner }}
@@ -79,8 +82,9 @@ jobs:
             "./$name/mikeTOTP.exe" version
           elif [ "$GOOS" = darwin ]; then
             go build -trimpath -buildvcs=false -ldflags "$flags" -o "$name/mikeTOTP" .
-            mkdir -p "$name/mikeTOTP.app/Contents/MacOS"
+            mkdir -p "$name/mikeTOTP.app/Contents/MacOS" "$name/mikeTOTP.app/Contents/Resources"
             cp packaging/Info.plist "$name/mikeTOTP.app/Contents/"
+            cp packaging/mikeTOTP.icns "$name/mikeTOTP.app/Contents/Resources/"
             cp "$name/mikeTOTP" "$name/mikeTOTP.app/Contents/MacOS/"
             codesign --force --sign - "$name/mikeTOTP.app"
             "$name/mikeTOTP" version

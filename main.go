@@ -33,6 +33,7 @@ Usage:
   mikeTOTP settings CLEAR EARLY  Set clipboard lifetime; copy next code if at most EARLY
                                  (0-2) seconds remain
   mikeTOTP config                Show config path
+  mikeTOTP update                Install the latest release from GitHub
   mikeTOTP version               Show build version
 
 Shortcuts: one or more modifiers plus one key, joined with + (any letter case)
@@ -86,10 +87,19 @@ func run(ctx context.Context, args []string) error {
 	}
 	switch cmd {
 	case "tray", "--daemon":
+		var wait time.Duration
+		if len(args) == 1 && args[0] == afterUpdate {
+			wait, args = 30*time.Second, nil
+		}
 		if len(args) != 0 {
 			return errors.New("tray accepts no arguments")
 		}
-		return runTray(ctx, s)
+		return runTray(ctx, s, wait)
+	case "update":
+		if len(args) != 0 {
+			return errors.New("update accepts no arguments")
+		}
+		return updateCLI(ctx, s)
 	case "config":
 		if len(args) != 0 {
 			return errors.New("config accepts no arguments")

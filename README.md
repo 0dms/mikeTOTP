@@ -3,8 +3,8 @@
 A small, offline, multi-account desktop TOTP clipboard utility written in Go.
 Press a configured **global shortcut** or choose an account in the system tray;
 mikeTOTP generates a fresh code and copies it to your clipboard. It does not
-auto-type into other applications, contact a remote server, or store account
-secrets in its configuration file.
+auto-type into other applications or store account secrets in its configuration
+file. It goes online only when you ask it to check for updates.
 
 > Development release. Core logic and builds are tested as listed in
 > [TESTING.md](TESTING.md). Real desktop/vault integration still needs verification
@@ -39,7 +39,7 @@ not a root shell, SSH session, cron job or system service.
 
 Requirements: Go 1.25 or compatible newer version. Dependencies are pinned in
 `go.mod` and checksummed in `go.sum`. A module download requires internet access
-on the first build; normal use is offline. Do not run as administrator/root.
+on the first build; normal use is offline, except for updates you request. Do not run as administrator/root.
 
 ```sh
 go mod download
@@ -75,10 +75,11 @@ Ctrl, Alt, Shift and Super are supported; Alt and Super use the usual Mod1 and
 Mod4 assignments. A nonstandard XKB layout or modifier map may require a
 desktop-managed shortcut instead. Restart the app if the keyboard map changes.
 
-#### RPM and deb packages (x86-64)
+#### RPM and deb packages (x86-64 and ARM64)
 
 Releases include an RPM for AlmaLinux 9/10 and a `.deb` for Debian/Ubuntu.
-Download one and install it, using the actual file name:
+Download the one for your processor (on ARM64, `aarch64` for RPM or `arm64` for
+`.deb`) and install it, using the actual file name:
 
 ```sh
 sudo dnf install ./miketotp-VERSION-1.x86_64.rpm   # AlmaLinux
@@ -158,8 +159,9 @@ CGO_ENABLED=1 go build -trimpath -buildvcs=false -o mikeTOTP .
 For an app bundle (optional):
 
 ```sh
-mkdir -p mikeTOTP.app/Contents/MacOS
+mkdir -p mikeTOTP.app/Contents/MacOS mikeTOTP.app/Contents/Resources
 cp packaging/Info.plist mikeTOTP.app/Contents/
+cp packaging/mikeTOTP.icns mikeTOTP.app/Contents/Resources/
 cp mikeTOTP mikeTOTP.app/Contents/MacOS/
 codesign --force --sign - mikeTOTP.app
 open mikeTOTP.app
@@ -177,7 +179,7 @@ The provided bundle is ad-hoc signed in CI, not Developer ID signed or
 notarized. macOS Gatekeeper may require approval of a locally trusted build.
 Do not disable Gatekeeper. Build locally if necessary.
 
-### Windows (x64)
+### Windows (x64 and ARM64)
 
 From PowerShell after installing Go:
 
@@ -207,6 +209,24 @@ key, or delete it. In a shortcut field, press the keys you want or type them;
 combinations that macOS uses itself may act instead of being recorded. Replacing or deleting removes the old secret from the
 Keychain permanently.
 
+## Updates
+
+Choose **Check for updates…** in the tray menu. If there is a newer release, the
+item changes to **Install … and restart**. `mikeTOTP update` does the same from a
+terminal, but you restart a running tray yourself. Nothing is checked or
+installed unless you ask, and no account data is sent.
+
+The matching ZIP is downloaded from this project's GitHub releases, compared
+with `SHA256SUMS.txt`, and test-started before it replaces the old version.
+The checksum detects a damaged download; since releases are not signed, it does
+not protect against a compromised GitHub account.
+
+- RPM and deb installations are not changed: install the newer package instead.
+- The program's folder must be writable. On macOS, first move the app to
+  Applications.
+- On macOS, Fn shortcuts may need Accessibility permission again after an update,
+  because the app is only ad-hoc signed.
+
 ## Command reference
 
 | Command | Function |
@@ -222,6 +242,7 @@ Keychain permanently.
 | `mikeTOTP settings 20 2` | Clear after at most 20s; use the next code if 2s or less remain |
 | `mikeTOTP remove university` | Delete credential and metadata; irreversible |
 | `mikeTOTP config` | Show config file path |
+| `mikeTOTP update` | Install the latest release from GitHub |
 | `mikeTOTP version` | Build version |
 
 If exactly one account exists, `copy` may omit its name. Account names are
@@ -313,9 +334,11 @@ workflow builds:
 | Runner | Output |
 | --- | --- |
 | ubuntu-24.04 | Linux x86-64 |
+| ubuntu-24.04-arm | Linux ARM64 |
 | macos-15-intel | macOS Intel |
 | macos-15 | macOS Apple Silicon |
 | windows-2025 | Windows x64 (console + GUI) |
+| windows-11-arm | Windows ARM64 (console + GUI) |
 
 Push to `main`, open a pull request, or run the workflow manually. Each job
 runs unit tests and vet before building. Linux additionally runs an X11
@@ -356,7 +379,10 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `main.go`: CLI, secret input and configuration commands
 - `VERSION`, `version.go`: release number, built into the binaries
 - `*_test.go`: unit tests and optional Linux X11 integration test
+- `update.go`: requested updates from GitHub releases
 - `packaging/Info.plist`: menu-bar macOS app bundle
+- `packaging/miketotp.svg`: app icon; after changing it, run `packaging/make-icons.sh`
+  on a Mac to update `packaging/mikeTOTP.icns` and `icon_windows_*.syso`
 - `packaging/nfpm.yaml`, `packaging/test-*.sh`: Linux packages and their install tests
 - `.github/workflows/build.yml`: cross-platform CI and tagged release
 

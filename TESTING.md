@@ -31,6 +31,7 @@ user account secrets, desktop credentials, or clipboard contents were used.
 | Linux x86-64 | Built and CLI/unit tests executed | Real clipboard, global X11 shortcut, tray and OS keyring not exercised |
 | Linux ARM64 | Cross-compiled | Not run |
 | GNOME Wayland | Linux binary built | Native/bridged clipboard and GNOME custom shortcut not exercised |
+| Windows ARM64 | Console + GUI cross-compiled | Not run |
 | Windows x64 | Console + GUI cross-compiled | Not run; real Credential Manager, clipboard, tray and global shortcut not exercised |
 | macOS Intel | Workflow configured; no local native build | Not run |
 | macOS ARM64 | Workflow configured; no local native build | Not run |
