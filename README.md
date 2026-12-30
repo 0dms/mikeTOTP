@@ -1,0 +1,354 @@
+# mikeTOTP
+
+A small, offline, multi-account desktop TOTP clipboard utility written in Go.
+Press a configured **global shortcut** or choose an account in the system tray;
+mikeTOTP generates a fresh code and copies it to your clipboard. It does not
+auto-type into other applications, contact a remote server, or store account
+secrets in its configuration file.
+
+> Development release. Core logic and builds are tested as listed in
+> [TESTING.md](TESTING.md). Real desktop/vault integration still needs verification
+> on the target machines. Keep your existing authenticator and recovery codes.
+
+## Quick start
+
+1. Build or obtain the appropriate binary from GitHub Actions (see below).
+2. Run these commands from a terminal in your graphical desktop session:
+
+   ```sh
+   mikeTOTP add university --hotkey CTRL+ALT+1
+   mikeTOTP add github --hotkey CTRL+ALT+2
+   mikeTOTP list
+   mikeTOTP tray
+   ```
+
+   On Windows use `mikeTOTP.exe` in Command Prompt, or `.\mikeTOTP.exe` in
+   PowerShell. On macOS/Linux, if the binary is not in PATH, use `./mikeTOTP`.
+
+3. Paste a Base32 TOTP secret **or** a complete `otpauth://totp/...` URI at the
+   hidden prompt for each account. Only use your own account secrets.
+4. Leave mikeTOTP running. Press Ctrl+Alt+1 and paste the code wherever needed.
+   If the current code is about to expire, the app copies the next code.
+   The code itself is never printed by the app; tray status indicates a copy.
+5. Quit using the tray menu, or press Ctrl+C if it was launched from a terminal.
+
+A desktop utility must be run in your logged-in user's **graphical** session,
+not a root shell, SSH session, cron job or system service.
+
+## Build locally
+
+Requirements: Go 1.25 or compatible newer version. Dependencies are pinned in
+`go.mod` and checksummed in `go.sum`. A module download requires internet access
+on the first build; normal use is offline. Do not run as administrator/root.
+
+```sh
+go mod download
+go mod verify
+go test ./...
+go vet ./...
+```
+
+### Linux (AlmaLinux 9/10, Debian, Ubuntu, etc.)
+
+The Linux build uses pure Go, so no X11/GTK development headers are required.
+Install Go using your distribution's packages if the version is new enough,
+or an official distribution from https://go.dev/dl/. On AlmaLinux 10, for
+example, ensure the user session has GNOME Keyring:
+
+```sh
+sudo dnf install gnome-keyring
+CGO_ENABLED=0 go build -trimpath -buildvcs=false -o mikeTOTP .
+mkdir -p "$HOME/.local/bin"
+install -m 755 mikeTOTP "$HOME/.local/bin/mikeTOTP"
+```
+
+GNOME Keyring must be running/unlocked in the user's session; KDE can use a
+compatible Secret Service implementation. Fedora/AlmaLinux or Debian GNOME
+may require an AppIndicator/StatusNotifierItem extension to display the tray.
+GNOME's default shell has no traditional tray; the CLI and desktop shortcuts
+still work without one. Install a compatible AppIndicator extension using the
+desktop's extension manager or distribution packages.
+
+For X11, direct global shortcuts are registered with the X server; if an
+existing app has grabbed that shortcut, the menu marks it unavailable.
+Ctrl, Alt, Shift and Super are supported; Alt and Super use the usual Mod1 and
+Mod4 assignments. A nonstandard XKB layout or modifier map may require a
+desktop-managed shortcut instead. Restart the app if the keyboard map changes.
+
+### GNOME Wayland (including AlmaLinux GNOME)
+
+Wayland intentionally restricts applications from globally intercepting keys.
+mikeTOTP does not try to bypass this restriction. It skips native hotkey grabs
+when it detects a Wayland session.
+
+Use the GNOME compositor to register each shortcut:
+
+1. Open **Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts**
+   (exact labels vary with GNOME version).
+2. Add an entry named **mikeTOTP university**.
+3. For the command, use your actual absolute path, for example:
+
+   ```
+   /home/YOUR_USER/.local/bin/mikeTOTP copy university
+   ```
+
+4. Assign Ctrl+Alt+1 (or your preferred key combination).
+5. Repeat for other accounts.
+
+The CLI process stays alive until the clipboard changes or the clearing
+deadline is reached. The tray daemon is **not required** for this fallback.
+The clipboard backend prefers native Wayland when the compositor offers
+data-control; on older GNOME versions it can use XWayland's clipboard bridge.
+If neither is available, `copy` reports an initialization failure. GNOME
+shortcut configuration is manual, not automatically edited by the program.
+
+To confirm the session type:
+
+```sh
+echo "$XDG_SESSION_TYPE"
+echo "$WAYLAND_DISPLAY"
+echo "$DISPLAY"
+```
+
+For an optional tray autostart, create
+`~/.config/autostart/miketotp.desktop` (replace the absolute path):
+
+```ini
+[Desktop Entry]
+Type=Application
+Name=mikeTOTP
+Exec=/home/YOUR_USER/.local/bin/mikeTOTP tray
+Terminal=false
+X-GNOME-Autostart-enabled=true
+```
+
+### macOS (Intel and Apple Silicon)
+
+Use a native Mac with Xcode Command Line Tools installed:
+
+```sh
+xcode-select --install
+CGO_ENABLED=1 go build -trimpath -buildvcs=false -o mikeTOTP .
+./mikeTOTP add university --hotkey CTRL+ALT+1
+./mikeTOTP tray
+```
+
+For an app bundle (optional):
+
+```sh
+mkdir -p mikeTOTP.app/Contents/MacOS
+cp packaging/Info.plist mikeTOTP.app/Contents/
+cp mikeTOTP mikeTOTP.app/Contents/MacOS/
+codesign --force --sign - mikeTOTP.app
+open mikeTOTP.app
+```
+
+The menu bar uses a lock icon. Ordinary shortcuts need no macOS permission.
+Shortcuts with Fn do: allow mikeTOTP under **System Settings → Privacy &
+Security → Accessibility** (it asks at startup), then restart it. Grant access
+only to the trusted copy you built. To start it on
+login, move the app bundle to Applications, open it from there and turn on
+**Start at login** in its menu. For CLI administration use the standalone terminal binary, and move
+the app bundle to a stable location before granting permissions.
+
+The provided bundle is ad-hoc signed in CI, not Developer ID signed or
+notarized. macOS Gatekeeper may require approval of a locally trusted build.
+Do not disable Gatekeeper. Build locally if necessary.
+
+### Windows (x64)
+
+From PowerShell after installing Go:
+
+```powershell
+$env:CGO_ENABLED = "0"
+go build -trimpath -buildvcs=false -o mikeTOTP.exe .
+go build -trimpath -buildvcs=false -ldflags="-H=windowsgui" -o mikeTOTP-tray.exe .
+.\mikeTOTP.exe add university --hotkey CTRL+ALT+1
+.\mikeTOTP.exe list
+.\mikeTOTP-tray.exe
+```
+
+Use the console binary for CLI commands and secret entry. The GUI executable
+runs the tray with no console window; it uses the same account store. To
+autostart, create a shortcut to the GUI executable in the per-user Startup
+folder (Win+R, `shell:startup`). The binaries are not Authenticode signed.
+
+## Managing accounts from the menu (macOS)
+
+Choose **Add account…** in the menu, then enter a name, the Base32 secret or
+`otpauth://` link, and optionally a shortcut. The secret is hidden and goes to
+the Keychain. Use `mikeTOTP add` for a non-default algorithm, digits or period
+when you do not have a link.
+
+**Manage accounts** lets you change an account's shortcut, replace its secret
+key, or delete it. In a shortcut field, press the keys you want or type them;
+combinations that macOS uses itself may act instead of being recorded. Replacing or deleting removes the old secret from the
+Keychain permanently.
+
+## Command reference
+
+| Command | Function |
+| --- | --- |
+| `mikeTOTP` or `mikeTOTP tray` | Run system tray and shortcuts |
+| `mikeTOTP add university --hotkey CTRL+ALT+1` | Add account with hidden secret prompt |
+| `mikeTOTP add legacy --algorithm SHA256 --digits 8 --period 60` | Set non-default TOTP parameters |
+| `mikeTOTP list` | Display account names, shortcuts, parameters |
+| `mikeTOTP copy university` | Copy fresh code with expiration handling |
+| `mikeTOTP --copy university` | Alias for desktop shortcut |
+| `mikeTOTP hotkey university CTRL+SHIFT+1` | Change shortcut |
+| `mikeTOTP hotkey university none` | Remove shortcut |
+| `mikeTOTP settings 20 2` | Clear after at most 20s; use the next code if 2s or less remain |
+| `mikeTOTP remove university` | Delete credential and metadata; irreversible |
+| `mikeTOTP config` | Show config file path |
+| `mikeTOTP version` | Build version |
+
+If exactly one account exists, `copy` may omit its name. Account names are
+case-insensitive and support letters, digits, dash, dot and underscore.
+Shortcuts accept Ctrl, Alt (Option on Mac), Shift and Super (Command/Windows)
+with a single A–Z or 0–9 key, including at least Ctrl, Alt or Super. F1–F12 work
+with or without modifiers; on a Mac, hold Fn if they control brightness, volume
+and so on. On macOS, Fn (Globe) also works with letters and digits, alone or
+combined: `FN+4`, `FN+CTRL+4`. macOS reserves some Fn+letter combinations, so
+digits are the safer choice.
+
+Duplicate shortcuts are rejected, as are ones macOS itself uses. Shortcuts of
+other applications cannot be detected. A running tray picks up account and
+shortcut changes within a second or two. Current metadata is re-read on every
+copy.
+
+Default TOTP parameters: SHA1, six digits, 30 seconds. Supported variants:
+SHA1/SHA256/SHA512; six/eight digits; 10–300 second period. A URI's explicit
+parameters override command flags. HOTP (counter-based) is not supported.
+The URI label/issuer is not used as the name: you supply it explicitly.
+
+To migrate from a Python script, prefer typing/pasting the secret into the
+hidden prompt. For an existing trusted script that already supplies the
+secret via stdout, pipe it directly to `mikeTOTP add university --stdin`.
+Avoid placing secrets in shell command arguments, history, environment
+variables or temporary files. `--stdin` requires redirected or piped input.
+
+## Storage and security
+
+- macOS: login Keychain via the system security utility (secret sent via stdin).
+- Linux: freedesktop Secret Service over the user's D-Bus session.
+- Windows: Windows Credential Manager.
+- Metadata only (account names, random credential IDs, algorithm, digits,
+  period, shortcuts and lifetime) is stored at:
+  - Linux: `$XDG_CONFIG_HOME/mikeTOTP/config.json` (normally
+    `~/.config/mikeTOTP/config.json`)
+  - macOS: `~/Library/Application Support/mikeTOTP/config.json`
+  - Windows: `%APPDATA%\mikeTOTP\config.json`
+- The application never falls back to plaintext secrets if the vault fails.
+  Adding an account writes the credential first, then commits metadata;
+  failure to save metadata attempts a credential rollback.
+- On removal, the vault item is deleted before metadata is saved; if the
+  metadata write fails, rerun remove to delete its now-stale entry.
+- Changing config is serialized with a file lock; metadata writes use
+  temporary files and rename. Only one tray instance runs per config directory.
+- Secrets are read only when needed for a code. Best-effort byte-slice zeroing
+  is used; Go strings/runtime and credential APIs may still leave copies in
+  process memory. This is not protection against malware running as you.
+- Backing up metadata **does not back up secrets**. Keep original enrollment
+  details and service recovery codes securely elsewhere. No export command
+  is provided.
+
+### Clipboard expiry and limitations
+
+By default a code remains until the earliest of 20 seconds, TOTP expiry, or
+replacement. If two seconds or less remain on the current TOTP window, mikeTOTP
+copies the next code instead; it never waits. Most servers accept a slightly
+early code; if one rejects it, paste again a moment later. `settings` accepts a
+1–300 second clearing timeout and 0–2 early seconds (0 always copies the
+current code; larger values in older configurations are treated as 2).
+
+On macOS, the menu item **Play sound when copied** (off by default) plays a soft
+sound once a code is on the clipboard and a different one if copying fails.
+**Show popup when copied** (also off by default) briefly shows the account and
+how long the code is valid, never the code itself.
+
+A fresh random ownership marker is copied alongside the code. The app clears
+only if the clipboard change signal has not fired **and** both the marker and
+code still match. A new copy from mikeTOTP has a new marker, even if the code
+is identical. An interprocess lock serializes mikeTOTP's writes/clears.
+Sensitive clipboard hints are included to request exclusion from history or
+sync where supported.
+
+This is **best-effort clearing**, not an atomic OS compare-and-clear. Another
+application can change the clipboard in the tiny interval between a check
+and clear. A clipboard manager may retain codes or replace/strip the marker;
+mikeTOTP then conservatively skips clearing. Histories, cloud sync, clipboard
+readers, forced process termination, crashes, sleep and clock changes can
+leave data behind. Disable clipboard history/cloud sync, keep system time
+synchronized, and manually clear the clipboard if in doubt. Do not rely on
+clipboard clearance as a security boundary.
+
+## GitHub Actions / releases
+
+Upload the project contents (including the hidden `.github` directory) to
+your own Git repository, not the credential/config directories. The supplied
+workflow builds:
+
+| Runner | Output |
+| --- | --- |
+| ubuntu-24.04 | Linux x86-64 |
+| ubuntu-24.04-arm | Linux ARM64 |
+| macos-15-intel | macOS Intel |
+| macos-15 | macOS Apple Silicon |
+| windows-2025 | Windows x64 (console + GUI) |
+
+Push to `main`, open a pull request, or run the workflow manually. Each job
+runs unit tests and vet before building. Linux additionally runs an X11
+integration smoke test inside Xvfb. Download per-platform ZIP artifacts from
+Actions. The workflow has not been executed here.
+
+For a GitHub Release, tag a commit:
+
+```sh
+git add .
+git commit -m "Initial mikeTOTP project"
+git branch -M main
+git push -u origin main
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Successful tagged builds create a release with ZIPs and SHA256SUMS.txt. Repo
+settings must permit the workflow's release job to write contents; runner
+availability and usage costs depend on your GitHub plan. CI does not exercise
+real macOS/Windows desktop permissions or credential stores. The app bundle
+is ad-hoc signed, and Windows binaries are unsigned.
+
+## Source layout
+
+- `totp.go`: RFC 6238 HMAC implementation and URI parsing
+- `config.go`: atomic metadata persistence and native credential vault
+- `hotkeys.go`, `hotkey_*.go`, `shortcut_*.go`, `modifiers_*.go`: portable shortcut parsing and OS backends
+- `clipboard.go`: sensitive clipboard data and ownership-aware expiry
+- `tray.go`: platform tray and account menu, generated lock icon
+- `main.go`: CLI, secret input and configuration commands
+- `*_test.go`: unit tests and optional Linux X11 integration test
+- `packaging/Info.plist`: menu-bar macOS app bundle
+- `.github/workflows/build.yml`: cross-platform CI and tagged release
+
+Dependencies: fyne.io/systray, golang.design/x/clipboard, golang.design/x/hotkey
+(macOS/Windows), github.com/jezek/xgb (Linux X11), github.com/zalando/go-keyring,
+github.com/gofrs/flock and golang.org/x/term. See their upstream licenses.
+`third_party/hotkey` is a patched copy of golang.design/x/hotkey v0.6.1 (MIT)
+that adds Fn on macOS; see its `PATCHES.md`.
+
+## Troubleshooting
+
+- Wrong code: check system time/NTP, secret, algorithm, digits, and period.
+- Vault error: unlock the user's Keychain, GNOME Keyring or Windows credential
+  store; do not run in a different user/session.
+- No tray icon on GNOME: install a StatusNotifierItem/AppIndicator extension
+  or use GNOME custom shortcuts.
+- Hotkey conflict: choose another combination or disable the conflicting
+  shortcut. On macOS, Fn shortcuts need Accessibility access. On Wayland use
+  the desktop-managed shortcut described above.
+- Clipboard initialization error: run from a real graphical session; on
+  older Wayland desktops ensure the XWayland clipboard bridge is available.
+- Code was never pasted: wait for the tray status to indicate copy, especially
+  near a TOTP boundary. Then press Ctrl+V (Cmd+V on macOS).
+- Clipboard clearing failed: manually replace or clear clipboard contents,
+  and check clipboard history. Never depend on best-effort clearing alone.
