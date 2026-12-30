@@ -26,6 +26,7 @@ type Config struct {
 	MinRemaining int       `json:"min_remaining_seconds"`
 	Sound        bool      `json:"sound,omitempty"`
 	Popup        bool      `json:"popup,omitempty"`
+	Paste        bool      `json:"paste,omitempty"` // shortcuts also paste
 	Accounts     []Account `json:"accounts"`
 }
 type Store struct{ dir string }
@@ -86,6 +87,9 @@ func (c Config) validate() error {
 		ids[a.ID] = true
 		if e := validateOTP(a); e != nil {
 			return e
+		}
+		if a.Paste != pasteDefault && a.Paste != pasteOn && a.Paste != pasteOff {
+			return errors.New("invalid account paste setting")
 		}
 		if a.Hotkey != "" {
 			k, e := normalizeHotkey(a.Hotkey)

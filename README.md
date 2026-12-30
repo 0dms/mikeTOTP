@@ -2,9 +2,9 @@
 
 A small, offline, multi-account desktop TOTP clipboard utility written in Go.
 Press a configured **global shortcut** or choose an account in the system tray;
-mikeTOTP generates a fresh code and copies it to your clipboard. It does not
-auto-type into other applications, contact a remote server, or store account
-secrets in its configuration file.
+mikeTOTP generates a fresh code and copies it to your clipboard. Optionally, a
+shortcut also pastes it into the active input field. It does not contact a remote
+server or store account secrets in its configuration file.
 
 > Development release. Core logic and builds are tested as listed in
 > [TESTING.md](TESTING.md). Real desktop/vault integration still needs verification
@@ -144,7 +144,7 @@ open mikeTOTP.app
 ```
 
 The menu bar uses a lock icon. Ordinary shortcuts need no macOS permission.
-Shortcuts with Fn do: allow mikeTOTP under **System Settings → Privacy &
+Shortcuts with Fn and direct pasting do: allow mikeTOTP under **System Settings → Privacy &
 Security → Accessibility** (it asks at startup), then restart it. Grant access
 only to the trusted copy you built. To start it on
 login, move the app bundle to Applications, open it from there and turn on
@@ -185,6 +185,27 @@ key, or delete it. In a shortcut field, press the keys you want or type them;
 combinations that macOS uses itself may act instead of being recorded. Replacing or deleting removes the old secret from the
 Keychain permanently.
 
+## Pasting directly into the active field
+
+With **Paste when shortcut is pressed** (off by default) in the menu, or
+`mikeTOTP paste on`, a global shortcut copies the code and then presses Cmd+V
+(Ctrl+V on Windows and Linux) in the application you are using. Release the
+shortcut keys promptly: pasting waits for that, for at most two seconds.
+
+Each account can override the global setting: on macOS under **Manage accounts →
+account → Paste with shortcut**, or anywhere with
+`mikeTOTP paste university on|off|default`.
+
+- Choosing **Copy** in the menu and `mikeTOTP copy` never paste.
+- The code goes to whatever has the keyboard focus, so check that it is the right
+  field. It also stays on the clipboard until the usual expiry.
+- mikeTOTP cannot tell whether the application accepted the paste.
+- macOS: allow mikeTOTP under **System Settings → Privacy & Security →
+  Accessibility**. An ad-hoc signed app may need this again after each update.
+- Linux: X11 only. Wayland does not let applications press keys in others.
+- Windows: pasting into programs running as administrator is blocked.
+- Some terminals use another paste shortcut and ignore Ctrl+V.
+
 ## Command reference
 
 | Command | Function |
@@ -197,6 +218,8 @@ Keychain permanently.
 | `mikeTOTP --copy university` | Alias for desktop shortcut |
 | `mikeTOTP hotkey university CTRL+SHIFT+1` | Change shortcut |
 | `mikeTOTP hotkey university none` | Remove shortcut |
+| `mikeTOTP paste on` | Also paste when a shortcut is pressed (`off` to disable) |
+| `mikeTOTP paste university off` | Override that for one account: `on`, `off` or `default` |
 | `mikeTOTP settings 20 2` | Clear after at most 20s; use the next code if 2s or less remain |
 | `mikeTOTP remove university` | Delete credential and metadata; irreversible |
 | `mikeTOTP config` | Show config file path |
@@ -330,6 +353,7 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `config.go`: atomic metadata persistence and native credential vault
 - `hotkeys.go`, `hotkey_*.go`, `shortcut_*.go`, `modifiers_*.go`: portable shortcut parsing and OS backends
 - `clipboard.go`: sensitive clipboard data and ownership-aware expiry
+- `paste.go`, `paste_*.go`, `paste_darwin.m`: optional pasting into the active application
 - `tray.go`: platform tray and account menu, generated lock icon
 - `main.go`: CLI, secret input and configuration commands
 - `VERSION`, `version.go`: release number, built into the binaries

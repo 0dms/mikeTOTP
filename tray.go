@@ -52,6 +52,8 @@ func trayIcon() []byte {
 	return append(out, p...)
 }
 
+const pastePermission = "Pasting needs Accessibility access"
+
 func runTray(parent context.Context, s Store) error {
 	unlock, e := s.lock("tray")
 	if e != nil {
@@ -67,10 +69,15 @@ func runTray(parent context.Context, s Store) error {
 	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	request := make(chan string, 1)
+	type copyRequest struct {
+		name     string
+		shortcut bool // may paste; the menu only copies
+	}
+	request := make(chan copyRequest, 1)
 	var wg sync.WaitGroup
 	workerDone := make(chan struct{})
-	var sound, popup atomic.Bool
+	var sound, popup, paste atomic.Bool
+	paste.Store(c.Paste)
 	popup.Store(c.Popup && popupSupported)
 	sound.Store(c.Sound && soundSupported)
 	notify := func(name string) {
@@ -79,16 +86,16 @@ func runTray(parent context.Context, s Store) error {
 		}
 	}
 	ready := make(chan struct{})
-	enqueue := func(name string) {
+	enqueue := func(r copyRequest) {
 		select {
-		case request <- name:
+		case request <- r:
 		default:
 		}
 	}
 	reloadDone := make(chan struct{})
 	status := &statusLine{text: "Ready"}
 	quit := make(chan struct{}, 1)
-	shortcuts := newShortcutSet(registerShortcut, enqueue)
+	shortcuts := newShortcutSet(registerShortcut, func(name string) { enqueue(copyRequest{name, true}) })
 	var dialogBusy atomic.Bool
 	shortcuts.capture = func(k string) bool { return dialogBusy.Load() && captureShortcut(k) }
 
@@ -174,8 +181,13 @@ func runTray(parent context.Context, s Store) error {
 
 	// buildMenu creates the whole menu; its goroutines end with menuCtx.
 	buildMenu := func(menuCtx context.Context, c Config) {
-		if slices.ContainsFunc(c.Accounts, func(a Account) bool { return needsShortcutPermission(a.Hotkey) }) && !requestShortcutPermission() {
-			status.SetTitle("Fn shortcuts need Accessibility access — then restart")
+		fn := slices.ContainsFunc(c.Accounts, func(a Account) bool { return needsShortcutPermission(a.Hotkey) })
+		if (fn || c.anyPastes()) && !requestShortcutPermission() {
+			if fn {
+				status.SetTitle("Fn shortcuts need Accessibility access — then restart")
+			} else {
+				status.SetTitle(pastePermission)
+			}
 		}
 		failed := shortcuts.update(ctx, c.Accounts)
 		status.attach(systray.AddMenuItem("", "Clipboard status"))
@@ -201,7 +213,7 @@ func runTray(parent context.Context, s Store) error {
 					case <-menuCtx.Done():
 						return
 					case <-m.ClickedCh:
-						enqueue(name)
+						enqueue(copyRequest{name, false})
 					}
 				}
 			}()
@@ -228,6 +240,20 @@ func runTray(parent context.Context, s Store) error {
 				for _, a := range c.Accounts {
 					m := manage.AddSubMenuItem(a.Name, "")
 					onClick(m.AddSubMenuItem("Change shortcut…", ""), func() { openDialog(func() { changeShortcut(a) }) })
+					if pasteSupported() {
+						sub := m.AddSubMenuItem("Paste with shortcut", "")
+						for _, o := range []struct{ title, value string }{
+							{"Use global setting", pasteDefault}, {"Always", pasteOn}, {"Never", pasteOff},
+						} {
+							// The menu is rebuilt once the change is saved.
+							onClick(sub.AddSubMenuItemCheckbox(o.title, "", a.Paste == o.value), func() {
+								if e := s.change(a.ID, func(c *Config, i int) error { c.Accounts[i].Paste = o.value; return nil }); e != nil {
+									status.SetTitle("Could not change setting — see terminal")
+									fmt.Fprintln(os.Stderr, "Could not change setting:", e)
+								}
+							})
+						}
+					}
 					onClick(m.AddSubMenuItem("Replace secret key…", ""), func() { openDialog(func() { replaceSecret(a) }) })
 					onClick(m.AddSubMenuItem("Delete…", ""), func() { openDialog(func() { deleteAccount(a) }) })
 				}
@@ -273,6 +299,14 @@ func runTray(parent context.Context, s Store) error {
 				}
 				return nil
 			}
+		}
+		if pasteSupported() {
+			addToggle("Paste when shortcut is pressed", "Also pastes the code into the active input field", paste.Load,
+				saved(&paste, func(c *Config) *bool { return &c.Paste }, func() {
+					if !requestShortcutPermission() {
+						status.SetTitle(pastePermission)
+					}
+				}))
 		}
 		if soundSupported {
 			addToggle("Play sound when copied", "Also plays a different sound if copying fails", sound.Load,
@@ -330,10 +364,11 @@ func runTray(parent context.Context, s Store) error {
 					fmt.Fprintln(os.Stderr, "Configuration not reloaded:", e)
 					continue
 				}
-				if slices.Equal(accounts, next.Accounts) {
+				if slices.Equal(accounts, next.Accounts) && next.Paste == paste.Load() {
 					continue // for example, a menu option was toggled
 				}
 				accounts = next.Accounts
+				paste.Store(next.Paste)
 				closeMenu()
 				systray.ResetMenu()
 				menuCtx, closeMenu = context.WithCancel(ctx)
@@ -379,9 +414,10 @@ func runTray(parent context.Context, s Store) error {
 				return ok
 			}
 			type copyResult struct {
-				name  string
-				lease Lease
-				err   error
+				name     string
+				lease    Lease
+				err      error
+				pasteErr error
 			}
 			results := make(chan copyResult, 1)
 			pending := false
@@ -396,13 +432,21 @@ func runTray(parent context.Context, s Store) error {
 						}
 					}
 					return
-				case name := <-request:
+				case req := <-request:
 					if pending {
 						continue
 					}
 					pending = true
 					status.SetTitle("Preparing code…")
-					go func() { l, e := copyAccount(ctx, s, b, name); results <- copyResult{name, l, e} }()
+					go func() {
+						r := copyResult{name: req.name}
+						r.lease, r.err = copyAccount(ctx, s, b, req.name)
+						r.lease.paste = r.lease.paste && req.shortcut
+						if r.err == nil && r.lease.paste {
+							r.pasteErr = pasteLease(ctx, r.lease)
+						}
+						results <- r
+					}()
 				case r := <-results:
 					pending = false
 					if r.err != nil {
@@ -422,10 +466,25 @@ func runTray(parent context.Context, s Store) error {
 					timer = time.NewTimer(time.Until(l.until))
 					deadline = timer.C
 					replaced = l.replaced
-					status.SetTitle("Code copied")
+					if r.pasteErr != nil {
+						status.SetTitle("Code copied, not pasted: " + r.pasteErr.Error())
+						fmt.Fprintln(os.Stderr, "Paste failed:", r.pasteErr)
+						if ctx.Err() == nil {
+							notify(soundFailed)
+							if popup.Load() {
+								showPopup(r.name+" code copied, not pasted", slices.Repeat([]string{r.pasteErr.Error()}, popupSeconds)...)
+							}
+						}
+						continue
+					}
+					done := "copied"
+					if l.paste {
+						done = "pasted"
+					}
+					status.SetTitle("Code " + done)
 					notify(soundCopied)
 					if popup.Load() {
-						showPopup(r.name+" code copied", validityLines(time.Now(), l)...)
+						showPopup(r.name+" code "+done, validityLines(time.Now(), l)...)
 					}
 				case <-deadline:
 					if finish() {

@@ -103,4 +103,22 @@ func TestX11Integration(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("registered hotkey did not fire")
 	}
+	// Pasting must press Ctrl+V; observe it with another grab.
+	pasted := make(chan struct{}, 1)
+	if e = registerShortcut(ctx, "CTRL+V", func() {
+		select {
+		case pasted <- struct{}{}:
+		default:
+		}
+	}); e != nil {
+		t.Fatal(e)
+	}
+	if e = pasteLease(ctx, Lease{until: time.Now().Add(time.Minute)}); e != nil {
+		t.Fatal(e)
+	}
+	select {
+	case <-pasted:
+	case <-ctx.Done():
+		t.Fatal("Ctrl+V not sent")
+	}
 }

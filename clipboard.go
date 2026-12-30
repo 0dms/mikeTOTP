@@ -60,6 +60,7 @@ type Lease struct {
 	until       time.Time // clipboard is cleared
 	end         time.Time // code expires
 	replaced    <-chan struct{}
+	paste       bool // settings ask for pasting after a shortcut
 }
 
 func (l Lease) lost() bool {
@@ -130,7 +131,7 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string) (Leas
 	if end.Before(until) {
 		until = end
 	}
-	return Lease{code: code, token: token, until: until, end: end, replaced: changed}, nil
+	return Lease{code: code, token: token, until: until, end: end, replaced: changed, paste: c.pastes(a)}, nil
 }
 func finishLease(s Store, b clipBackend, l Lease) error {
 	unlock, e := s.lock("clipboard")
