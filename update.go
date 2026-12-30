@@ -21,7 +21,7 @@ import (
 )
 
 // updateBase is the releases page. It is contacted only when the user asks.
-var updateBase = "https://github.com/0dms/miketotp/releases"
+var updateBase = projectURL + "/releases"
 
 const (
 	maxDownload   = 100 << 20

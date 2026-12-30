@@ -12,6 +12,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -357,6 +358,14 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		updateItem.attach(u)
 		u.Enable()
 		onClick(u, update)
+		about := systray.AddMenuItem("About MikeTOTP", "Version and project page")
+		if dialogSupported {
+			onClick(about, showAbout)
+		} else {
+			for _, line := range []string{"MikeTOTP " + versionString(), aboutText, strings.TrimPrefix(projectURL, "https://")} {
+				about.AddSubMenuItem(line, "").Disable()
+			}
+		}
 		q := systray.AddMenuItem("Quit", "Exit mikeTOTP")
 		wg.Add(1)
 		go func() {

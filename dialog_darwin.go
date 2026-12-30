@@ -6,12 +6,16 @@ package main
 int askAccount(const char *title, const char *info, const char *button, int fields, char **name, char **secret, char **shortcut, const char *error);
 int confirmDelete(const char *title, const char *info);
 void closeDialog(void);
+void showAbout(const char *version, const char *build, const char *info, const char *link);
 int captureShortcut(const char *shortcut);
 char *shortcutName(int code, unsigned long flags);
 static void wipe(char *s) { memset_s(s, strlen(s), 0, strlen(s)); free(s); }
 */
 import "C"
-import "unsafe"
+import (
+	"strings"
+	"unsafe"
+)
 
 const dialogSupported = true
 
@@ -48,6 +52,14 @@ func confirmDelete(title, info string) bool {
 }
 
 func closeDialog() { C.closeDialog() }
+
+func showAbout() {
+	text := [4]*C.char{C.CString(strings.TrimSpace(versionFile)), C.CString(revision), C.CString(aboutText), C.CString(projectURL)}
+	C.showAbout(text[0], text[1], text[2], text[3])
+	for _, s := range text {
+		C.free(unsafe.Pointer(s))
+	}
+}
 
 // captureShortcut gives a pressed shortcut to the dialog's shortcut field. It
 // returns false if that field is not in use.

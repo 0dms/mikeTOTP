@@ -209,6 +209,48 @@ int confirmDelete(const char *title, const char *info) {
 	return result;
 }
 
+// showAbout opens the standard About window, which stays open on its own.
+void showAbout(const char *version, const char *build, const char *info, const char *link) {
+	NSString *v = [[NSString alloc] initWithUTF8String:version];
+	NSString *b = [[NSString alloc] initWithUTF8String:build];
+	NSString *i = [[NSString alloc] initWithUTF8String:info];
+	NSString *l = [[NSString alloc] initWithUTF8String:link];
+	runMain(^{
+		@autoreleasepool {
+			NSMutableParagraphStyle *center = [[[NSMutableParagraphStyle alloc] init] autorelease];
+			center.alignment = NSTextAlignmentCenter;
+			NSDictionary *style = @{
+				NSFontAttributeName : [NSFont systemFontOfSize:NSFont.smallSystemFontSize],
+				NSForegroundColorAttributeName : NSColor.labelColor,
+				NSParagraphStyleAttributeName : center,
+			};
+			NSMutableAttributedString *credits = [[[NSMutableAttributedString alloc]
+				initWithString:[i stringByAppendingString:@"\n\n"] attributes:style] autorelease];
+			NSMutableDictionary *linked = [[style mutableCopy] autorelease];
+			linked[NSLinkAttributeName] = [NSURL URLWithString:l];
+			[credits appendAttributedString:[[[NSAttributedString alloc]
+				initWithString:@"View on GitHub" attributes:linked] autorelease]];
+			NSArray *before = NSApp.windows;
+			[NSApp activateIgnoringOtherApps:YES];
+			[NSApp orderFrontStandardAboutPanelWithOptions:@{
+				NSAboutPanelOptionApplicationName : @"MikeTOTP",
+				NSAboutPanelOptionApplicationVersion : v,
+				NSAboutPanelOptionVersion : b,
+				NSAboutPanelOptionCredits : credits,
+			}];
+			for (NSWindow *w in NSApp.windows) {
+				if (![before containsObject:w]) {
+					w.level = NSFloatingWindowLevel; // like the other dialogs
+				}
+			}
+			[v release];
+			[b release];
+			[i release];
+			[l release];
+		}
+	});
+}
+
 // closeDialog cancels an open dialog.
 void closeDialog(void) {
 	runMain(^{

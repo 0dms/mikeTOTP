@@ -13,6 +13,11 @@ var versionFile string
 // revision is the commit of a CI build, set with -ldflags "-X main.revision=...".
 var revision string
 
+const (
+	projectURL = "https://github.com/0dms/miketotp"
+	aboutText  = "Copies one-time codes to the clipboard"
+)
+
 func versionString() string {
 	v := "v" + strings.TrimSpace(versionFile)
 	if revision != "" {

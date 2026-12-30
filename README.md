@@ -211,6 +211,8 @@ Keychain permanently.
 
 ## Updates
 
+**About MikeTOTP** in the tray menu shows the installed version.
+
 Choose **Check for updates…** in the tray menu. If there is a newer release, the
 item changes to **Install … and restart**. `mikeTOTP update` does the same from a
 terminal, but you restart a running tray yourself. Nothing is checked or
@@ -340,7 +342,8 @@ workflow builds:
 | windows-2025 | Windows x64 (console + GUI) |
 | windows-11-arm | Windows ARM64 (console + GUI) |
 
-Push to `main`, open a pull request, or run the workflow manually. Each job
+Push a version tag, open a pull request, or run the workflow manually. A push to
+`main` without a tag does not start it. Each job
 runs unit tests and vet before building. Linux additionally runs an X11
 integration smoke test inside Xvfb, and installs the RPM and `.deb` in AlmaLinux,
 Debian and Ubuntu containers. Download per-platform artifacts from
