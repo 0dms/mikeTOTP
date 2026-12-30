@@ -29,9 +29,6 @@ Usage:
   mikeTOTP copy [NAME]           Copy a code; remain alive until changed/cleared
   mikeTOTP --copy [NAME]         Alias, useful for desktop shortcuts
   mikeTOTP hotkey NAME SHORTCUT  Set shortcut, or 'none' to disable
-  mikeTOTP paste on|off          Also paste the code when a shortcut is pressed
-  mikeTOTP paste NAME on|off|default
-                                 Override that for one account
   mikeTOTP remove NAME           Delete the account and its stored secret
   mikeTOTP settings CLEAR EARLY  Set clipboard lifetime; copy next code if at most EARLY
                                  (0-2) seconds remain
@@ -112,11 +109,7 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		}
 		for _, a := range c.Accounts {
-			paste := ""
-			if a.Paste != pasteDefault {
-				paste = "  paste " + a.Paste
-			}
-			fmt.Printf("%-20s %-18s %s/%d/%ds%s\n", a.Name, a.Hotkey, a.Algorithm, a.Digits, a.Period, paste)
+			fmt.Printf("%-20s %-18s %s/%d/%ds\n", a.Name, a.Hotkey, a.Algorithm, a.Digits, a.Period)
 		}
 		return nil
 	case "copy", "--copy":
@@ -149,8 +142,6 @@ func run(ctx context.Context, args []string) error {
 			c.Accounts[i].Hotkey = k
 			return nil
 		})
-	case "paste":
-		return setPaste(s, args)
 	case "remove":
 		if len(args) != 1 {
 			return errors.New("usage: mikeTOTP remove NAME")
@@ -182,35 +173,6 @@ func run(ctx context.Context, args []string) error {
 	default:
 		return errors.New("unknown command; run mikeTOTP help")
 	}
-}
-
-// setPaste changes the global paste setting or one account's override.
-func setPaste(s Store, args []string) error {
-	if len(args) != 1 && len(args) != 2 {
-		return errors.New("usage: mikeTOTP paste on|off, or mikeTOTP paste NAME on|off|default")
-	}
-	v, e := parsePaste(args[len(args)-1])
-	if e != nil {
-		return e
-	}
-	if len(args) == 1 && v == pasteDefault {
-		return errors.New("default needs an account name")
-	}
-	if v == pasteOn && !pasteSupported() {
-		return errors.New("pasting is not available in this session")
-	}
-	return edit(s, func(c *Config) error {
-		if len(args) == 1 {
-			c.Paste = v == pasteOn
-			return nil
-		}
-		i, e := c.find(args[0])
-		if e != nil {
-			return e
-		}
-		c.Accounts[i].Paste = v
-		return nil
-	})
 }
 func edit(s Store, f func(*Config) error) error {
 	unlock, e := s.lock("config")

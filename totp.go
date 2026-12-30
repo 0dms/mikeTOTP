@@ -23,7 +23,6 @@ type Account struct {
 	Digits    int    `json:"digits"`
 	Period    int    `json:"period"`
 	Hotkey    string `json:"hotkey,omitempty"`
-	Paste     string `json:"paste,omitempty"` // override of Config.Paste
 }
 
 func decodeSecret(s string) ([]byte, error) {

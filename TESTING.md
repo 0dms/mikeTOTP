@@ -13,8 +13,6 @@ user account secrets, desktop credentials, or clipboard contents were used.
   CRUD using the library's **mock** vault, config lock, next-code timing and
   mocked conditional clipboard clearing (changed owner, changed text,
   same code/different marker, unreadable clipboard).
-- Paste setting and per-account override, and paste timing with a **fake** key
-  sender. Real key presses into other applications were not exercised.
 - `go vet ./...` and module checksum verification.
 - Fn modifier matching in the patched shortcut library (macOS only):
   `go test -run TestFnMatching golang.design/x/hotkey`
@@ -59,7 +57,7 @@ MIKETOTP_TEST_X11=1 XDG_SESSION_TYPE=x11 xvfb-run -a go test -run TestX11Integra
 
 This checks clipboard round-trip, sensitive hint, expiration-clearing logic,
 preservation of replacement text, and a synthetic XTEST shortcut in that
-private X server, including the Ctrl+V sent for pasting. It does not check real desktop tray or keyring integration.
+private X server. It does not check real desktop tray or keyring integration.
 
 ## Manual acceptance test (each target desktop)
 
@@ -79,10 +77,7 @@ private X server, including the Ctrl+V sent for pasting. It does not check real 
    present; the new code should not be cleared by the old timer.
 7. Test tray quit and Ctrl+C, shortcut conflict, locked vault, and missing
    graphical session. Inspect errors without exposing secrets.
-8. Turn on pasting and press the shortcut with a text editor focused: the code
-   should appear there. Set the account to never paste and repeat: it should
-   only be copied. Menu copies should not paste either.
-9. Remove the test account; verify it disappears and the credential is gone.
+8. Remove the test account; verify it disappears and the credential is gone.
    Test autostart separately if configured.
 
 Do not migrate your real accounts until manual acceptance succeeds. Clipboard
