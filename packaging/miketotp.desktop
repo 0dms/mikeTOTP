@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=mikeTOTP
+Comment=Copy one-time codes from the system tray
+Exec=/usr/bin/mikeTOTP tray
+Icon=miketotp
+Terminal=false
+Categories=Utility;Security;

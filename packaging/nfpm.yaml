@@ -1,0 +1,35 @@
+# RPM and deb packages. Built by the workflow; see README.
+name: miketotp
+version: ${VERSION}
+release: "1"
+arch: ${GOARCH}
+platform: linux
+section: utils
+maintainer: mikeTOTP
+homepage: https://github.com/0dms/miketotp
+description: |-
+  Offline multi-account TOTP clipboard utility
+  Copies time-based one-time codes from the system tray, a global shortcut or
+  the command line. Secrets are kept in the desktop keyring.
+# Not a hard dependency: KDE provides a compatible Secret Service.
+recommends:
+  - gnome-keyring
+contents:
+  - src: ${BINARY}
+    dst: /usr/bin/mikeTOTP
+    expand: true # ${BINARY}
+    file_info:
+      mode: 0755
+  - src: packaging/miketotp.desktop
+    dst: /usr/share/applications/miketotp.desktop
+    file_info:
+      mode: 0644
+  - src: packaging/miketotp.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/miketotp.svg
+    file_info:
+      mode: 0644
+  - src: README.md
+    dst: /usr/share/doc/miketotp/README.md
+    type: doc
+    file_info:
+      mode: 0644

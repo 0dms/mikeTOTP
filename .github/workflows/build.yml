@@ -94,10 +94,30 @@ jobs:
           else
             zip -qr "dist/$name.zip" "$name"
           fi
+          if [ "$GOOS" = linux ]; then
+            # nFPM needs a newer Go than this project; let Go fetch it.
+            GOTOOLCHAIN=auto GOBIN="$RUNNER_TEMP" go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+            for format in rpm deb; do
+              BINARY="$name/mikeTOTP" "$RUNNER_TEMP/nfpm" package \
+                --config packaging/nfpm.yaml --packager "$format" --target dist/
+            done
+          fi
+      - name: Test packages in containers
+        if: matrix.os == 'linux'
+        run: |
+          for test in almalinux:9=rpm almalinux:10=rpm debian:13=deb ubuntu:24.04=deb; do
+            echo "::group::${test%=*}"
+            docker run --rm -e VERSION -v "$PWD/dist:/dist:ro" -v "$PWD/packaging:/packaging:ro" \
+              "${test%=*}" bash "/packaging/test-${test#*=}.sh"
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: mikeTOTP-v${{ env.VERSION }}-${{ matrix.os }}-${{ matrix.arch }}
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.rpm
+            dist/*.deb
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -115,5 +135,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum *.zip > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes
+          sha256sum *.zip *.rpm *.deb > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes

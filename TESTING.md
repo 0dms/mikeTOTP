@@ -22,6 +22,10 @@ user account secrets, desktop credentials, or clipboard contents were used.
   binaries. File formats/architectures were inspected; binaries were not
   executed on those target systems.
 
+- RPM and `.deb` built with nFPM; contents and metadata inspected. Installing them
+  is tested only by the workflow, in AlmaLinux 9/10, Debian 13 and Ubuntu 24.04
+  containers without a desktop session.
+
 ## Not verified here
 
 | Platform | Build status | Desktop runtime status |

@@ -75,6 +75,28 @@ Ctrl, Alt, Shift and Super are supported; Alt and Super use the usual Mod1 and
 Mod4 assignments. A nonstandard XKB layout or modifier map may require a
 desktop-managed shortcut instead. Restart the app if the keyboard map changes.
 
+#### RPM and deb packages (x86-64)
+
+Releases include an RPM for AlmaLinux 9/10 and a `.deb` for Debian/Ubuntu.
+Download one and install it, using the actual file name:
+
+```sh
+sudo dnf install ./miketotp-VERSION-1.x86_64.rpm   # AlmaLinux
+sudo apt install ./miketotp_VERSION-1_amd64.deb    # Debian, Ubuntu
+```
+
+They install `/usr/bin/mikeTOTP` and an application menu entry, and normally add
+GNOME Keyring if it is missing. The packages are unsigned and do not update
+themselves: install a newer file to upgrade. To start the tray at login:
+
+```sh
+mkdir -p ~/.config/autostart
+cp /usr/share/applications/miketotp.desktop ~/.config/autostart/
+```
+
+Remove with `sudo dnf remove miketotp` or `sudo apt remove miketotp`. This keeps
+your accounts and their secrets.
+
 ### GNOME Wayland (including AlmaLinux GNOME)
 
 Wayland intentionally restricts applications from globally intercepting keys.
@@ -320,7 +342,8 @@ workflow builds:
 
 Push to `main`, open a pull request, or run the workflow manually. Each job
 runs unit tests and vet before building. Linux additionally runs an X11
-integration smoke test inside Xvfb. Download per-platform ZIP artifacts from
+integration smoke test inside Xvfb, and installs the RPM and `.deb` in AlmaLinux,
+Debian and Ubuntu containers. Download per-platform artifacts from
 Actions. The workflow has not been executed here.
 
 The version is in the `VERSION` file. It is built into the binaries (shown by
@@ -340,7 +363,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Successful tagged builds create a release with ZIPs and SHA256SUMS.txt. Repo
+Successful tagged builds create a release with ZIPs, the RPM, the `.deb` and SHA256SUMS.txt. Repo
 settings must permit the workflow's release job to write contents; runner
 availability and usage costs depend on your GitHub plan. CI does not exercise
 real macOS/Windows desktop permissions or credential stores. The app bundle
@@ -358,6 +381,7 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `VERSION`, `version.go`: release number, built into the binaries
 - `*_test.go`: unit tests and optional Linux X11 integration test
 - `packaging/Info.plist`: menu-bar macOS app bundle
+- `packaging/nfpm.yaml`, `packaging/test-*.sh`: Linux packages and their install tests
 - `.github/workflows/build.yml`: cross-platform CI and tagged release
 
 Dependencies: fyne.io/systray, golang.design/x/clipboard, golang.design/x/hotkey
