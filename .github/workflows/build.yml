@@ -17,10 +17,11 @@ jobs:
             arch: amd64
             os: linux
             cgo: '0'
-          - runner: ubuntu-24.04-arm
-            arch: arm64
-            os: linux
-            cgo: '0'
+          # Linux ARM64 is disabled for now; uncomment to build it again.
+          # - runner: ubuntu-24.04-arm
+          #   arch: arm64
+          #   os: linux
+          #   cgo: '0'
           - runner: macos-15-intel
             arch: amd64
             os: darwin

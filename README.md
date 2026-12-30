@@ -314,7 +314,6 @@ workflow builds:
 | Runner | Output |
 | --- | --- |
 | ubuntu-24.04 | Linux x86-64 |
-| ubuntu-24.04-arm | Linux ARM64 |
 | macos-15-intel | macOS Intel |
 | macos-15 | macOS Apple Silicon |
 | windows-2025 | Windows x64 (console + GUI) |
