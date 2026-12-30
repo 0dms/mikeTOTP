@@ -6,7 +6,7 @@ arch: ${GOARCH}
 platform: linux
 section: utils
 maintainer: mikeTOTP
-homepage: https://github.com/0dms/miketotp
+homepage: https://github.com/0dms/mikeTOTP
 description: |-
   Offline multi-account TOTP clipboard utility
   Copies time-based one-time codes from the system tray, a global shortcut or

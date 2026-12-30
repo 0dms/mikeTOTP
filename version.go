@@ -14,7 +14,7 @@ var versionFile string
 var revision string
 
 const (
-	projectURL = "https://github.com/0dms/miketotp"
+	projectURL = "https://github.com/0dms/mikeTOTP"
 	aboutText  = "Copies one-time codes to the clipboard"
 )
 
