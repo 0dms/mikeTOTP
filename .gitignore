@@ -1,0 +1,11 @@
+.DS_Store
+/dist/
+/mikeTOTP*
+!mikeTOTP.go
+*.exe
+*.app/
+*.test
+*.zip
+.env
+config.json
+*.lock

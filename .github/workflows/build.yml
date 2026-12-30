@@ -1,0 +1,118 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+            os: linux
+            cgo: '0'
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            os: linux
+            cgo: '0'
+          - runner: macos-15-intel
+            arch: amd64
+            os: darwin
+            cgo: '1'
+          - runner: macos-15
+            arch: arm64
+            os: darwin
+            cgo: '1'
+          - runner: windows-2025
+            arch: amd64
+            os: windows
+            cgo: '0'
+    runs-on: ${{ matrix.runner }}
+    env:
+      CGO_ENABLED: ${{ matrix.cgo }}
+      GOARCH: ${{ matrix.arch }}
+      GOOS: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: true
+      - name: Read version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($version)"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify dependencies and run tests
+        run: |
+          go mod verify
+          go test -count=1 ./...
+          go vet ./...
+      - name: Test X11 on private virtual display
+        if: matrix.os == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+          MIKETOTP_TEST_X11=1 XDG_SESSION_TYPE=x11 xvfb-run -a go test -run TestX11Integration -count=1 -v .
+      - name: Build and package
+        run: |
+          mkdir -p dist
+          name="mikeTOTP-v${VERSION}-${GOOS}-${GOARCH}"
+          mkdir -p "$name"
+          flags="-s -w -X main.revision=${GITHUB_SHA::7}"
+          if [ "$GOOS" = windows ]; then
+            go build -trimpath -buildvcs=false -ldflags "$flags" -o "$name/mikeTOTP.exe" .
+            go build -trimpath -buildvcs=false -ldflags "$flags -H=windowsgui" -o "$name/mikeTOTP-tray.exe" .
+            "./$name/mikeTOTP.exe" version
+          elif [ "$GOOS" = darwin ]; then
+            go build -trimpath -buildvcs=false -ldflags "$flags" -o "$name/mikeTOTP" .
+            mkdir -p "$name/mikeTOTP.app/Contents/MacOS"
+            cp packaging/Info.plist "$name/mikeTOTP.app/Contents/"
+            cp "$name/mikeTOTP" "$name/mikeTOTP.app/Contents/MacOS/"
+            codesign --force --sign - "$name/mikeTOTP.app"
+            "$name/mikeTOTP" version
+          else
+            go build -trimpath -buildvcs=false -ldflags "$flags" -o "$name/mikeTOTP" .
+            "$name/mikeTOTP" version
+          fi
+          cp README.md TESTING.md "$name/"
+          if [ "$GOOS" = windows ]; then
+            powershell.exe -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath 'dist/$name.zip'"
+          else
+            zip -qr "dist/$name.zip" "$name"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mikeTOTP-v${{ env.VERSION }}-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes

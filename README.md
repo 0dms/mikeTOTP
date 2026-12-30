@@ -301,7 +301,13 @@ runs unit tests and vet before building. Linux additionally runs an X11
 integration smoke test inside Xvfb. Download per-platform ZIP artifacts from
 Actions. The workflow has not been executed here.
 
-For a GitHub Release, tag a commit:
+The version is in the `VERSION` file. It is built into the binaries (shown by
+`mikeTOTP version`) and used in the ZIP names, such as
+`mikeTOTP-v0.1.0-linux-amd64.zip`. To change it, edit `VERSION` and both version
+entries in `packaging/Info.plist`; a test checks that they match.
+
+For a GitHub Release, push a tag equal to `v` plus that version; the build
+fails if they differ:
 
 ```sh
 git add .
@@ -326,6 +332,7 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `clipboard.go`: sensitive clipboard data and ownership-aware expiry
 - `tray.go`: platform tray and account menu, generated lock icon
 - `main.go`: CLI, secret input and configuration commands
+- `VERSION`, `version.go`: release number, built into the binaries
 - `*_test.go`: unit tests and optional Linux X11 integration test
 - `packaging/Info.plist`: menu-bar macOS app bundle
 - `.github/workflows/build.yml`: cross-platform CI and tagged release

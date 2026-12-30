@@ -1,0 +1,65 @@
+package main
+
+/*
+#include <stdlib.h>
+#include <string.h>
+int askAccount(const char *title, const char *info, const char *button, int fields, char **name, char **secret, char **shortcut, const char *error);
+int confirmDelete(const char *title, const char *info);
+void closeDialog(void);
+int captureShortcut(const char *shortcut);
+char *shortcutName(int code, unsigned long flags);
+static void wipe(char *s) { memset_s(s, strlen(s), 0, strlen(s)); free(s); }
+*/
+import "C"
+import "unsafe"
+
+const dialogSupported = true
+
+// askAccount shows d filled with f and an optional problem to correct.
+// It returns false if the user cancelled.
+func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool) {
+	in := [3]*C.char{C.CString(f.name), C.CString(f.secret), C.CString(f.shortcut)}
+	text := [4]*C.char{C.CString(d.title), C.CString(d.info), C.CString(d.button), C.CString(problem)}
+	defer func() {
+		for _, s := range text {
+			C.free(unsafe.Pointer(s))
+		}
+	}()
+	name, secret, shortcut := in[0], in[1], in[2]
+	ok := C.askAccount(text[0], text[1], text[2], C.int(d.fields), &name, &secret, &shortcut, text[3]) != 0
+	for _, s := range in {
+		C.wipe(s)
+	}
+	if !ok {
+		return accountForm{}, false
+	}
+	out := accountForm{C.GoString(name), C.GoString(secret), C.GoString(shortcut)}
+	for _, s := range []*C.char{name, secret, shortcut} {
+		C.wipe(s)
+	}
+	return out, true
+}
+
+func confirmDelete(title, info string) bool {
+	t, i := C.CString(title), C.CString(info)
+	defer C.free(unsafe.Pointer(t))
+	defer C.free(unsafe.Pointer(i))
+	return C.confirmDelete(t, i) != 0
+}
+
+func closeDialog() { C.closeDialog() }
+
+// captureShortcut gives a pressed shortcut to the dialog's shortcut field. It
+// returns false if that field is not in use.
+func captureShortcut(shortcut string) bool {
+	s := C.CString(shortcut)
+	defer C.free(unsafe.Pointer(s))
+	return C.captureShortcut(s) != 0
+}
+
+// shortcutName is the text recorded for a key press, or empty for typing.
+func shortcutName(code int, flags uint) string {
+	s := C.shortcutName(C.int(code), C.ulong(flags))
+	defer C.free(unsafe.Pointer(s))
+	return C.GoString(s)
+}
