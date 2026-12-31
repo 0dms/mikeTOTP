@@ -132,6 +132,19 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string) (Leas
 	}
 	return Lease{code: code, token: token, until: until, end: end, replaced: changed}, nil
 }
+
+// expiringSoon is the validity below which a copied code gets a warning sound.
+const expiringSoon = 4 * time.Second
+
+// copiedSound returns the sound for a code copied at now. It depends on when the
+// code itself expires, not on when the clipboard is cleared.
+func copiedSound(now time.Time, l Lease) string {
+	if l.end.Sub(now) < expiringSoon {
+		return soundExpiring
+	}
+	return soundCopied
+}
+
 func finishLease(s Store, b clipBackend, l Lease) error {
 	unlock, e := s.lock("clipboard")
 	if e != nil {

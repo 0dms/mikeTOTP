@@ -6,6 +6,7 @@ package main
 const (
 	soundSupported = false
 	soundCopied    = ""
+	soundExpiring  = ""
 	soundFailed    = ""
 )
 

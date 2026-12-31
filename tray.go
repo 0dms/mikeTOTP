@@ -341,7 +341,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			}
 		}
 		if soundSupported {
-			addToggle("Play sound when copied", "Also plays a different sound if copying fails", sound.Load,
+			addToggle("Play sound when copied", "Plays different sounds if the code is about to expire or copying fails", sound.Load,
 				saved(&sound, func(c *Config) *bool { return &c.Sound }, func() { playSound(soundCopied) }))
 		}
 		if popupSupported {
@@ -507,7 +507,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					deadline = timer.C
 					replaced = l.replaced
 					status.SetTitle("Code copied")
-					notify(soundCopied)
+					notify(copiedSound(time.Now(), l))
 					if popup.Load() {
 						showPopup(r.name+" code copied", validityLines(time.Now(), l)...)
 					}

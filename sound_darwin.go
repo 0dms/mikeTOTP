@@ -27,8 +27,9 @@ const soundSupported = true
 
 // Built-in macOS sounds.
 const (
-	soundCopied = "Tink"
-	soundFailed = "Basso"
+	soundCopied   = "Tink"
+	soundExpiring = "Morse"
+	soundFailed   = "Basso"
 )
 
 func soundExists(name string) bool {

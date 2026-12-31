@@ -307,7 +307,8 @@ early code; if one rejects it, paste again a moment later. `settings` accepts a
 current code; larger values in older configurations are treated as 2).
 
 On macOS, the menu item **Play sound when copied** (off by default) plays a soft
-sound once a code is on the clipboard and a different one if copying fails.
+sound once a code is on the clipboard, a different one if that code expires in
+less than four seconds, and another if copying fails.
 **Show popup when copied** (also off by default) briefly shows the account and
 how long the code is valid, never the code itself.
 
