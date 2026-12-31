@@ -27,3 +27,5 @@ require (
 )
 
 replace golang.design/x/hotkey => ./third_party/hotkey
+
+replace fyne.io/systray => ./third_party/systray

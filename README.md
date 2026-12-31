@@ -205,6 +205,12 @@ runs the tray with no console window; it uses the same account store. To
 autostart, create a shortcut to the GUI executable in the per-user Startup
 folder (Win+R, `shell:startup`). The binaries are not Authenticode signed.
 
+## Copying from the menu
+
+Click an account to copy its code. The circle next to each account shows how long
+its current code stays valid; it turns red below four seconds. After copying, the
+account shows how many seconds the code remains on the clipboard.
+
 ## Managing accounts from the menu
 
 Choose **Add account…** in the menu, then enter a name, the Base32 secret or
@@ -322,7 +328,7 @@ The menu item **Play sound when copied** (off by default) plays a soft
 sound once a code is on the clipboard, a different one if that code expires in
 less than four seconds, and another if copying fails.
 **Show popup when copied** (also off by default) briefly shows the account and
-how long the code is valid, never the code itself. On Linux, sounds need the
+a countdown of how long the code can be pasted, never the code itself. On Linux, sounds need the
 freedesktop sound theme and `pw-play` or `paplay`; the popup is a desktop
 notification.
 
@@ -414,6 +420,8 @@ is ad-hoc signed, and Windows binaries are unsigned.
 Dependencies: fyne.io/systray, golang.design/x/clipboard, golang.design/x/hotkey
 (macOS/Windows), github.com/jezek/xgb (Linux X11), github.com/zalando/go-keyring,
 github.com/gofrs/flock and golang.org/x/term. See their upstream licenses.
+`third_party/systray` is a patched copy of fyne.io/systray v1.12.2 (Apache-2.0);
+see its `PATCHES.md`.
 `third_party/hotkey` is a patched copy of golang.design/x/hotkey v0.6.1 (MIT)
 that adds Fn on macOS; see its `PATCHES.md`.
 

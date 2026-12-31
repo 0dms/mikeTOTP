@@ -1,24 +1,37 @@
 package main
 
-import (
-	"fmt"
-	"time"
-)
+import "time"
 
 const popupSeconds = 3
 
-// validityLines returns the popup countdown, one line per second. It mentions
-// the clipboard only if that is cleared before the code expires.
-func validityLines(now time.Time, l Lease) []string {
-	left := func(t time.Time) int {
-		return max(0, int((t.Sub(now)+time.Second/2)/time.Second))
+// popupStep is what a popup shows for one second.
+type popupStep struct {
+	text     string
+	seconds  int     // number in the countdown circle, or -1 for no circle
+	fraction float64 // filled part of the circle
+}
+
+// showPopup displays title with each detail line in turn, one second each.
+func showPopup(title string, lines ...string) {
+	steps := make([]popupStep, len(lines))
+	for i, line := range lines {
+		steps[i] = popupStep{text: line, seconds: -1}
 	}
-	lines := make([]string, popupSeconds)
-	for i := range lines {
-		lines[i] = fmt.Sprintf("Valid for %d s", max(0, left(l.end)-i))
-		if left(l.until) < left(l.end) {
-			lines[i] += fmt.Sprintf(" · on clipboard for %d s", max(0, left(l.until)-i))
+	displayPopup(title, steps)
+}
+
+// countdownSteps shows how long a copied code can be pasted.
+func countdownSteps(now time.Time, l Lease) []popupStep {
+	steps := make([]popupStep, popupSeconds)
+	for i := range steps {
+		left := max(0, l.until.Sub(now)-time.Duration(i)*time.Second)
+		steps[i] = popupStep{"Ready to paste", int((left + time.Second/2) / time.Second), 0}
+		if l.full > 0 {
+			steps[i].fraction = min(1, float64(left)/float64(l.full))
+		}
+		if steps[i].seconds == 0 {
+			steps[i].text = "No longer on the clipboard"
 		}
 	}
-	return lines
+	return steps
 }

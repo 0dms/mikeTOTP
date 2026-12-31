@@ -11,8 +11,19 @@ import (
 
 var (
 	user32   = windows.NewLazySystemDLL("user32.dll")
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
 	comctl32 = windows.NewLazySystemDLL("comctl32.dll")
 
+	bitBlt             = gdi32.NewProc("BitBlt")
+	createBitmap       = gdi32.NewProc("CreateBitmap")
+	createCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
+	deleteDC           = gdi32.NewProc("DeleteDC")
+	deleteObject       = gdi32.NewProc("DeleteObject")
+	selectObject       = gdi32.NewProc("SelectObject")
+	setBkMode          = gdi32.NewProc("SetBkMode")
+	drawText           = user32.NewProc("DrawTextW")
+	getSysColor        = user32.NewProc("GetSysColor")
+	invalidateRect     = user32.NewProc("InvalidateRect")
 	createDialog       = user32.NewProc("CreateDialogIndirectParamW")
 	destroyWindow      = user32.NewProc("DestroyWindow")
 	dispatchMessage    = user32.NewProc("DispatchMessageW")
@@ -47,6 +58,8 @@ const (
 	wmCommand    = 0x0111
 	wmSysCommand = 0x0112
 	wmTimer      = 0x0113
+	wmDrawItem   = 0x002B
+	wmGetFont    = 0x0031
 	wmApp        = 0x8000
 	scKeyMenu    = 0xF100
 
@@ -70,6 +83,7 @@ const (
 	ssNoPrefix = 0x80
 	ssCenter   = 0x01
 	ssRight    = 0x02
+	ssOwner    = 0x0D // drawn by the dialog
 
 	classButton = 0x80
 	classEdit   = 0x81

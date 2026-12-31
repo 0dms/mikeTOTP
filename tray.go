@@ -36,7 +36,11 @@ func trayIcon() []byte {
 	}
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, im)
-	p := buf.Bytes()
+	return platformIcon(buf.Bytes(), 32)
+}
+
+// platformIcon converts a square PNG to what the tray library needs.
+func platformIcon(p []byte, size uint8) []byte {
 	if runtime.GOOS != "windows" {
 		return p
 	}
@@ -44,8 +48,8 @@ func trayIcon() []byte {
 	out := make([]byte, 22)
 	binary.LittleEndian.PutUint16(out[2:], 1)
 	binary.LittleEndian.PutUint16(out[4:], 1)
-	out[6] = 32
-	out[7] = 32
+	out[6] = size
+	out[7] = size
 	binary.LittleEndian.PutUint16(out[10:], 1)
 	binary.LittleEndian.PutUint16(out[12:], 32)
 	binary.LittleEndian.PutUint32(out[14:], uint32(len(p)))
@@ -90,7 +94,8 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		}
 	}
 	reloadDone := make(chan struct{})
-	status := &statusLine{text: "Ready"}
+	status := &statusLine{text: menuHint}
+	rows := &accountRows{always: runtime.GOOS == "windows"} // which does not report opening
 	quit := make(chan struct{}, 1)
 	shortcuts := newShortcutSet(registerShortcut, enqueue)
 	var dialogBusy atomic.Bool
@@ -247,19 +252,22 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		failed := shortcuts.update(ctx, c.Accounts)
 		status.attach(systray.AddMenuItem("", "Clipboard status"))
 		systray.AddSeparator()
+		status.replaceHint(len(c.Accounts) > 0)
 		if len(c.Accounts) == 0 {
 			m := systray.AddMenuItem("No accounts yet", "")
 			m.Disable()
 		}
+		var items []*accountRow
 		for _, a := range c.Accounts {
 			name := a.Name
-			title := "Copy " + name
+			note := shortcutLabel(a.Hotkey, runtime.GOOS)
 			if failed[name] {
-				title += " (shortcut unavailable)"
-			} else if a.Hotkey != "" {
-				title += "  [" + a.Hotkey + "]"
+				note = "shortcut unavailable"
 			}
-			m := systray.AddMenuItem(title, "Copy the current authentication code")
+			row := &accountRow{name: name, note: note, period: time.Duration(a.Period) * time.Second}
+			m := systray.AddMenuItem(row.title(""), "Copy the current authentication code")
+			row.item = m
+			items = append(items, row)
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -273,6 +281,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				}
 			}()
 		}
+		rows.set(items)
 		systray.AddSeparator()
 		onClick := func(m *systray.MenuItem, f func()) {
 			wg.Add(1)
@@ -416,10 +425,16 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				}
 				accounts = next.Accounts
 				closeMenu()
+				rows.set(nil) // their items are about to disappear
 				systray.ResetMenu()
 				menuCtx, closeMenu = context.WithCancel(ctx)
 				buildMenu(menuCtx, next)
 			}
+		}()
+		rowsDone := make(chan struct{})
+		go func() {
+			defer close(rowsDone)
+			rows.run(ctx, systray.TrayOpenedCh)
 		}()
 		go func() {
 			select {
@@ -429,6 +444,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			}
 			<-workerDone
 			<-reloadDone
+			<-rowsDone
 			dialogs.Wait()
 			updates.Wait()
 			if i := updated.Load(); i != nil {
@@ -456,6 +472,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			finish := func() bool {
 				ok := true
 				stopTimer()
+				rows.setCopied("", time.Time{})
 				if current != nil {
 					if e := finishLease(s, b, *current); e != nil {
 						status.SetTitle("Clipboard clearing not confirmed")
@@ -504,7 +521,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						finish() // the old code has expired
 					}
 					if errors.Is(r.err, errNotOwned) {
-						status.SetTitle("Clipboard changed")
+						status.SetTitle(menuHint)
 						continue
 					}
 					if r.err != nil {
@@ -525,10 +542,11 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					timer = time.NewTimer(time.Until(l.until))
 					deadline = timer.C
 					replaced = l.replaced
-					status.SetTitle("Code copied")
+					status.SetTitle(menuHint)
+					rows.setCopied(r.name, l.until)
 					notify(copiedSound(time.Now(), l))
 					if popup.Load() {
-						showPopup(r.name+" code copied", validityLines(time.Now(), l)...)
+						displayPopup(r.name+" code copied", countdownSteps(time.Now(), l))
 					}
 				case <-deadline:
 					if current != nil && current.refresh && !pending {
@@ -537,12 +555,13 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						continue
 					}
 					if finish() {
-						status.SetTitle("Clipboard expiry reached")
+						status.SetTitle(menuHint)
 					}
 				case <-replaced:
 					stopTimer()
 					current = nil
-					status.SetTitle("Clipboard changed")
+					rows.setCopied("", time.Time{})
+					status.SetTitle(menuHint)
 				}
 			}
 		}()

@@ -6,14 +6,19 @@ void showPopup(const char *title, const char *lines);
 */
 import "C"
 import (
+	"fmt"
 	"strings"
 	"unsafe"
 )
 
 const popupSupported = true
 
-// showPopup displays title with each detail line in turn, one second each.
-func showPopup(title string, lines ...string) {
+// displayPopup shows title with each step in turn, one second each.
+func displayPopup(title string, steps []popupStep) {
+	lines := make([]string, len(steps))
+	for i, s := range steps {
+		lines[i] = fmt.Sprintf("%d\t%.4f\t%s", s.seconds, s.fraction, s.text)
+	}
 	t, l := C.CString(title), C.CString(strings.Join(lines, "\n"))
 	defer C.free(unsafe.Pointer(t))
 	defer C.free(unsafe.Pointer(l))

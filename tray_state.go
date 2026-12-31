@@ -25,6 +25,21 @@ func (l *statusLine) SetTitle(text string) {
 	}
 }
 
+const menuHint = "Click an account to copy its code"
+
+// replaceHint shows the hint only if there are accounts to click.
+func (l *statusLine) replaceHint(accounts bool) {
+	l.mu.Lock()
+	text := l.text
+	l.mu.Unlock()
+	switch {
+	case !accounts && text == menuHint:
+		l.SetTitle("mikeTOTP")
+	case accounts && text == "mikeTOTP":
+		l.SetTitle(menuHint)
+	}
+}
+
 func (l *statusLine) attach(item *systray.MenuItem) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

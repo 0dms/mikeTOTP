@@ -5,4 +5,4 @@ package main
 // The popup is not implemented here.
 const popupSupported = false
 
-func showPopup(string, ...string) {}
+func displayPopup(string, []popupStep) {}

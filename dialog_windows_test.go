@@ -177,3 +177,27 @@ func TestPopupWindow(t *testing.T) {
 	wait("popup not replaced", func() bool { h := current(); return h != 0 && h != first })
 	wait("popup stays open", func() bool { return current() == 0 })
 }
+
+func TestCountdownPopup(t *testing.T) {
+	if n := unsafe.Sizeof(drawItem{}); n != 64 {
+		t.Fatalf("DRAWITEMSTRUCT has %d bytes, want 64", n)
+	}
+	displayPopup("UdeM code copied", []popupStep{{"Ready to paste", 12, 0.5}, {"Ready to paste", 3, 0.1}})
+	var hwnd uintptr
+	for i := 0; i < 500 && hwnd == 0; i++ {
+		time.Sleep(10 * time.Millisecond)
+		openPopup.Lock()
+		hwnd = openPopup.hwnd
+		openPopup.Unlock()
+	}
+	ring := dialogItem(hwnd, idPopupRing)
+	if ring == 0 {
+		t.Fatal("no circle")
+	}
+	user32.NewProc("UpdateWindow").Call(ring) // draws it now
+	// White background: the right side is filled, the left is not.
+	p := ringPixels(40, popupStep{fraction: 0.5, seconds: 12}, 0xFFFFFF)
+	if right, left, center := p[20*40+38], p[20*40+1], p[20*40+20]; right != 0x188B96 || left == right || center != 0xFFFFFF {
+		t.Errorf("right %06x left %06x center %06x", right, left, center)
+	}
+}

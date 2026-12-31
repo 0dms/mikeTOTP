@@ -6,6 +6,42 @@ static NSPanel *panel;
 static NSTextField *titleLabel, *detailLabel;
 static NSUInteger generation;
 
+// The countdown circle, with the seconds left inside.
+@interface CountdownView : NSView
+@property NSInteger seconds;
+@property CGFloat fraction;
+@end
+
+@implementation CountdownView
+- (void)drawRect:(NSRect)dirty {
+	const CGFloat width = 5;
+	NSPoint c = NSMakePoint(NSMidX(self.bounds), NSMidY(self.bounds));
+	CGFloat r = (self.bounds.size.width - width) / 2;
+	NSBezierPath *track = [NSBezierPath bezierPath];
+	[track appendBezierPathWithArcWithCenter:c radius:r startAngle:0 endAngle:360];
+	track.lineWidth = width;
+	[[NSColor.labelColor colorWithAlphaComponent:0.15] setStroke];
+	[track stroke];
+	if (self.fraction > 0) {
+		NSBezierPath *left = [NSBezierPath bezierPath];
+		[left appendBezierPathWithArcWithCenter:c radius:r startAngle:90
+		                               endAngle:90 - 360 * self.fraction clockwise:YES];
+		left.lineWidth = width;
+		[(self.seconds < 4 ? NSColor.systemRedColor : NSColor.systemTealColor) setStroke];
+		[left stroke];
+	}
+	NSDictionary *style = @{
+		NSFontAttributeName : [NSFont monospacedDigitSystemFontOfSize:16 weight:NSFontWeightSemibold],
+		NSForegroundColorAttributeName : NSColor.labelColor,
+	};
+	NSString *s = [NSString stringWithFormat:@"%ld", (long)self.seconds];
+	NSSize size = [s sizeWithAttributes:style];
+	[s drawAtPoint:NSMakePoint(c.x - size.width / 2, c.y - size.height / 2) withAttributes:style];
+}
+@end
+
+static CountdownView *circle;
+
 static NSTextField *makeLabel(NSFont *font, NSColor *color) {
 	NSTextField *l = [[NSTextField labelWithString:@""] retain];
 	l.font = font;
@@ -44,6 +80,8 @@ static void createPanel(void) {
 	                        NSColor.secondaryLabelColor);
 	[back addSubview:titleLabel];
 	[back addSubview:detailLabel];
+	circle = [[CountdownView alloc] initWithFrame:NSMakeRect(14, 12, 46, 46)];
+	[back addSubview:circle];
 }
 
 static void layoutPanel(void) {
@@ -51,6 +89,12 @@ static void layoutPanel(void) {
 	[detailLabel sizeToFit];
 	NSSize t = titleLabel.frame.size, d = detailLabel.frame.size;
 	CGFloat w = MIN(MAX(t.width, d.width), 480), h = t.height + 2 + d.height;
+	CGFloat x = 16, y = 12;
+	if (!circle.hidden) {
+		x = 74;
+		y += (46 - h) / 2;
+		h = 46;
+	}
 	NSScreen *screen = NSScreen.mainScreen;
 	for (NSScreen *s in NSScreen.screens) {
 		if (NSMouseInRect(NSEvent.mouseLocation, s.frame, NO)) {
@@ -58,11 +102,11 @@ static void layoutPanel(void) {
 		}
 	}
 	NSRect v = screen.visibleFrame;
-	[panel setFrame:NSMakeRect(NSMaxX(v) - w - 32 - 12, NSMaxY(v) - h - 24 - 12,
-	                           w + 32, h + 24)
+	[panel setFrame:NSMakeRect(NSMaxX(v) - w - x - 16 - 12, NSMaxY(v) - h - 24 - 12,
+	                           w + x + 16, h + 24)
 	        display:YES];
-	detailLabel.frame = NSMakeRect(16, 12, w, d.height);
-	titleLabel.frame = NSMakeRect(16, 12 + d.height + 2, w, t.height);
+	detailLabel.frame = NSMakeRect(x, y, w, d.height);
+	titleLabel.frame = NSMakeRect(x, y + d.height + 2, w, t.height);
 }
 
 static void showLine(NSArray<NSString *> *lines, NSUInteger i, NSUInteger gen) {
@@ -73,7 +117,13 @@ static void showLine(NSArray<NSString *> *lines, NSUInteger i, NSUInteger gen) {
 		[panel orderOut:nil];
 		return;
 	}
-	detailLabel.stringValue = lines[i];
+	// Seconds (-1: no circle), filled fraction and text
+	NSArray<NSString *> *parts = [lines[i] componentsSeparatedByString:@"\t"];
+	circle.seconds = parts[0].integerValue;
+	circle.fraction = parts[1].doubleValue;
+	circle.hidden = circle.seconds < 0;
+	circle.needsDisplay = YES;
+	detailLabel.stringValue = parts[2];
 	if (i == 0) {
 		layoutPanel();
 		[panel orderFrontRegardless];

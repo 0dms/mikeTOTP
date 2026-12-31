@@ -20,9 +20,9 @@ var notification struct {
 
 var popupCount atomic.Int64 // lets an older popup notice a newer one
 
-// showPopup displays title with each detail line in turn, one second each, as a
+// displayPopup shows title with each step in turn, one second each, as a
 // desktop notification that is not kept in the history.
-func showPopup(title string, lines ...string) {
+func displayPopup(title string, steps []popupStep) {
 	popup := popupCount.Add(1)
 	go func() {
 		bus, e := dbus.SessionBus()
@@ -44,13 +44,18 @@ func showPopup(title string, lines ...string) {
 			}
 			return true
 		}
-		for i, line := range lines {
-			if i > 0 && lines[i-1] == line {
+		for i, s := range steps {
+			if i > 0 && steps[i-1] == s {
 				time.Sleep(time.Second)
 				continue
 			}
 			if !step(func() error {
 				hints := map[string]dbus.Variant{"transient": dbus.MakeVariant(true), "suppress-sound": dbus.MakeVariant(true)}
+				line := s.text
+				if s.seconds >= 0 {
+					line = fmt.Sprintf("%s · %d s", s.text, s.seconds)
+					hints["image-data"] = dbus.MakeVariant(notificationImage(s))
+				}
 				return o.Call("org.freedesktop.Notifications.Notify", 0, "mikeTOTP", notification.id, "miketotp",
 					title, line, []string{}, hints, int32(5000)).Store(&notification.id)
 			}) {
@@ -64,4 +69,17 @@ func showPopup(title string, lines ...string) {
 			return o.Call("org.freedesktop.Notifications.CloseNotification", 0, id).Err
 		})
 	}()
+}
+
+// imageData is the picture format of desktop notifications.
+type imageData struct {
+	Width, Height, Stride int32
+	Alpha                 bool
+	Bits, Channels        int32
+	Data                  []byte
+}
+
+func notificationImage(s popupStep) imageData {
+	im := ringImage(64, s.fraction, 0.12, s.seconds < 4)
+	return imageData{64, 64, int32(im.Stride), true, 8, 4, im.Pix}
 }
