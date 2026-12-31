@@ -77,10 +77,11 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	request := make(chan string, 1)
 	var wg sync.WaitGroup
 	workerDone := make(chan struct{})
-	var sound, popup, refresh atomic.Bool
+	var sound, popup, refresh, early atomic.Bool
 	popup.Store(c.Popup && popupSupported)
 	sound.Store(c.Sound && soundSupported)
 	refresh.Store(c.Refresh)
+	early.Store(c.NextEarly)
 	notify := func(name string) {
 		if sound.Load() {
 			playSound(name)
@@ -363,6 +364,8 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		}
 		addToggle("Replace expiring code", "If a copied code has less than four seconds left, copies a new one when it expires", refresh.Load,
 			saved(&refresh, func(c *Config) *bool { return &c.Refresh }, func() {}))
+		addToggle("Use next code in last 2 seconds", "If two seconds or less are left, copies the next code instead of the current one", early.Load,
+			saved(&early, func(c *Config) *bool { return &c.NextEarly }, func() {}))
 		if loginSupported() {
 			addToggle("Start at login", "Opens mikeTOTP when you log in", loginEnabled, setLogin)
 		}

@@ -10,7 +10,7 @@ user account secrets, desktop credentials, or clipboard contents were used.
 - Go test suite: RFC 6238 reference vectors (18 vectors across SHA1, SHA256,
   SHA512), six-digit output, Base32 and otpauth parsing and validation,
   shortcut canonicalization and rejection, config persistence, credential
-  CRUD using the library's **mock** vault, config lock, next-code timing and
+  CRUD using the library's **mock** vault, config lock, expiring-code replacement and
   mocked conditional clipboard clearing (changed owner, changed text,
   same code/different marker, unreadable clipboard).
 - `go vet ./...` and module checksum verification.
@@ -78,8 +78,8 @@ private X server. It does not check real desktop tray or keyring integration.
    Repeat by immediately copying unrelated text and waiting: that text should
    survive. Repeat by separately copying exactly the same digits: the
    ownership marker should prevent clearing it.
-6. Trigger about one second before expiration; the app should copy the next
-   code immediately. Trigger another account while a prior code is
+6. Trigger about one second before expiration; the app should copy the current
+   code and, with **Replace expiring code** on, the next one when it expires. Trigger another account while a prior code is
    present; the new code should not be cleared by the old timer.
 7. Test tray quit and Ctrl+C, shortcut conflict, locked vault, and missing
    graphical session. Inspect errors without exposing secrets.

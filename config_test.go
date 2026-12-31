@@ -49,12 +49,22 @@ func TestConfigAndMockVault(t *testing.T) {
 func TestUpdateToggles(t *testing.T) {
 	s := Store{t.TempDir()}
 	for _, on := range []bool{true, false} {
-		if e := s.update(func(c *Config) { c.Sound, c.Popup, c.Refresh = on, on, on }); e != nil {
+		if e := s.update(func(c *Config) { c.Sound, c.Popup, c.Refresh, c.NextEarly = on, on, on, on }); e != nil {
 			t.Fatal(e)
 		}
-		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.Refresh != on || c.ClearSeconds != 20 {
+		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.Refresh != on || c.NextEarly != on || c.ClearSeconds != 20 {
 			t.Fatalf("toggles %v not saved: %+v %v", on, c, e)
 		}
+	}
+}
+func TestReadsOlderConfig(t *testing.T) {
+	s := Store{t.TempDir()}
+	old := `{"version":1,"clear_seconds":15,"min_remaining_seconds":2,"accounts":[]}`
+	if e := os.WriteFile(s.path(), []byte(old), 0600); e != nil {
+		t.Fatal(e)
+	}
+	if c, e := s.read(); e != nil || c.ClearSeconds != 15 || c.NextEarly {
+		t.Fatalf("%+v %v", c, e)
 	}
 }
 func TestLock(t *testing.T) {

@@ -30,8 +30,7 @@ Usage:
   mikeTOTP --copy [NAME]         Alias, useful for desktop shortcuts
   mikeTOTP hotkey NAME SHORTCUT  Set shortcut, or 'none' to disable
   mikeTOTP remove NAME           Delete the account and its stored secret
-  mikeTOTP settings CLEAR EARLY  Set clipboard lifetime; copy next code if at most EARLY
-                                 (0-2) seconds remain
+  mikeTOTP settings CLEAR        Clear the clipboard after at most CLEAR (1-300) seconds
   mikeTOTP config                Show config path
   mikeTOTP update                Install the latest release from GitHub
   mikeTOTP version               Show build version
@@ -168,18 +167,14 @@ func run(ctx context.Context, args []string) error {
 			return nil
 		})
 	case "settings":
-		if len(args) != 2 {
-			return errors.New("usage: mikeTOTP settings CLEAR_SECONDS EARLY_SECONDS")
+		if len(args) != 1 {
+			return errors.New("usage: mikeTOTP settings CLEAR_SECONDS")
 		}
 		t, e := strconv.Atoi(args[0])
 		if e != nil {
 			return errors.New("invalid clear seconds")
 		}
-		m, e := strconv.Atoi(args[1])
-		if e != nil || m < 0 || m > int(maxEarly/time.Second) {
-			return errors.New("early seconds must be 0, 1 or 2")
-		}
-		return edit(s, func(c *Config) error { c.ClearSeconds = t; c.MinRemaining = m; return nil })
+		return edit(s, func(c *Config) error { c.ClearSeconds = t; return nil })
 	default:
 		return errors.New("unknown command; run mikeTOTP help")
 	}

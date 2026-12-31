@@ -81,11 +81,21 @@ func TestCopyReplacesOnlyOwnedCode(t *testing.T) {
 	if _, e := copyAccount(context.Background(), s, b, "test", old); e != nil || b.published != 1 {
 		t.Fatalf("owned code not replaced: %v", e)
 	}
+	// A timer that fires early must not copy the expiring code again.
+	early := &Lease{code: "123456", token: "abc", end: time.Now().Truncate(30 * time.Second).Add(30 * time.Second)}
+	b = &fakeClip{code: "123456", token: "abc"}
+	if l, e := copyAccount(context.Background(), s, b, "test", early); e != nil || !l.end.After(early.end) {
+		t.Fatalf("old code repeated until %v: %v", l.end, e)
+	}
 	b = &fakeClip{code: "something else"}
 	if _, e := copyAccount(context.Background(), s, b, "test", old); !errors.Is(e, errNotOwned) || b.published != 0 {
 		t.Fatalf("overwrote another clipboard: %v", e)
 	}
-	if _, e := copyAccount(context.Background(), s, b, "test", nil); e != nil || b.published != 1 {
+	l, e := copyAccount(context.Background(), s, b, "test", nil)
+	if e != nil || b.published != 1 {
 		t.Fatalf("normal copy failed: %v", e)
+	}
+	if left := time.Until(l.end); left > 30*time.Second {
+		t.Fatalf("next code copied early: valid for %v", left)
 	}
 }

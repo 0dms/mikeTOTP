@@ -121,16 +121,16 @@ func codeAt(a Account, secret []byte, now time.Time) (string, time.Time, error) 
 	return fmt.Sprintf("%0*d", a.Digits, number%mod), time.Unix((counter+1)*p, 0), nil
 }
 
-// maxEarly is the longest time before a window starts that its code may be
-// copied. Servers commonly tolerate at least this much clock difference.
-const maxEarly = 2 * time.Second
+// nextCodeLead is the longest time before a window starts that its code may be
+// copied, if the user wants that. Servers commonly tolerate this much clock
+// difference.
+const nextCodeLead = 2 * time.Second
 
-// pickCode returns the code to copy at now and its expiry: the current code, or
-// the next one if no more than minRemaining (capped at maxEarly) is left. It
-// never waits. Zero always selects the current code.
-func pickCode(a Account, secret []byte, now time.Time, minRemaining time.Duration) (string, time.Time, error) {
+// pickCode returns the code to copy at now and its expiry: the current code or,
+// if early is set and at most nextCodeLead is left, the next one.
+func pickCode(a Account, secret []byte, now time.Time, early bool) (string, time.Time, error) {
 	code, end, err := codeAt(a, secret, now)
-	if err != nil || end.Sub(now) > min(minRemaining, maxEarly) {
+	if err != nil || !early || end.Sub(now) > nextCodeLead {
 		return code, end, err
 	}
 	return codeAt(a, secret, end)

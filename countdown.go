@@ -173,7 +173,7 @@ func (a *accountRows) refresh(now time.Time) {
 	for _, r := range a.rows {
 		note := ""
 		if left := a.until.Sub(now); r.name == a.copied && left > 0 {
-			note = fmt.Sprintf("Copied · %d s", int((left+time.Second/2)/time.Second))
+			note = fmt.Sprintf("Copied · %d s", roundSeconds(min(left, r.period)))
 		}
 		if note != r.shownNote {
 			r.shownNote = note

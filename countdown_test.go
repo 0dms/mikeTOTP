@@ -86,6 +86,11 @@ func TestAccountRows(t *testing.T) {
 	if !strings.HasSuffix(one.title, "F5") {
 		t.Fatalf("note not restored: %q", one.title)
 	}
+	// The next code, copied early
+	a.setCopied("one", time.Now().Add(32*time.Second))
+	if !strings.HasSuffix(one.title, "Copied · 30 s") {
+		t.Fatalf("more than the period: %q", one.title)
+	}
 	a.set(nil)
 	n := one.titles
 	a.setCopied("one", time.Now().Add(time.Second))

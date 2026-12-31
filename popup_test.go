@@ -14,7 +14,8 @@ func TestCountdownSteps(t *testing.T) {
 	}{
 		{15, 15, popupStep{"Paste within 15 s", 15, 0.5}, popupStep{"Paste within 13 s", 13, 13.0 / 30}},
 		{20, 30, popupStep{"Paste within 20 s", 30, 1}, popupStep{"Paste within 18 s", 28, 28.0 / 30}},
-		{20, 32, popupStep{"Paste within 20 s", 32, 1}, popupStep{"Paste within 18 s", 30, 1}},
+		{20, 32, popupStep{"Paste within 20 s", 30, 1}, popupStep{"Paste within 18 s", 30, 1}},
+		{32, 32, popupStep{"Paste within 30 s", 30, 1}, popupStep{"Paste within 30 s", 30, 1}},
 		{1, 15, popupStep{"Paste within 1 s", 15, 0.5}, popupStep{"No longer on the clipboard", 13, 13.0 / 30}},
 		{1, 1, popupStep{"Paste within 1 s", 1, 1.0 / 30}, popupStep{"No longer on the clipboard", 0, 0}},
 	} {

@@ -111,10 +111,6 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *
 		return Lease{}, e
 	}
 	defer clear(secret)
-	code, end, e := pickCode(a, secret, time.Now(), time.Duration(c.MinRemaining)*time.Second)
-	if e != nil {
-		return Lease{}, e
-	}
 	token, e := randomID()
 	if e != nil {
 		return Lease{}, e
@@ -127,13 +123,19 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *
 	if e := ctx.Err(); e != nil {
 		return Lease{}, e
 	}
-	if time.Now().After(end) {
-		return Lease{}, errors.New("code expired before copy; retry")
-	}
 	writeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	if old != nil && !owned(writeCtx, b, *old) {
 		return Lease{}, errNotOwned
+	}
+	// Computed last, so that it is not outdated when it is copied.
+	at := time.Now()
+	if old != nil && at.Before(old.end) {
+		at = old.end // the timer was slightly early; never repeat the old code
+	}
+	code, end, e := pickCode(a, secret, at, c.NextEarly)
+	if e != nil {
+		return Lease{}, e
 	}
 	changed, e := b.publish(writeCtx, code, token)
 	if e != nil {

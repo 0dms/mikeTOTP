@@ -118,21 +118,21 @@ func TestPickCode(t *testing.T) {
 	current, end, _ := codeAt(a, secret, time.Unix(30, 0))
 	next, nextEnd, _ := codeAt(a, secret, time.Unix(60, 0))
 	for _, c := range []struct {
-		left, min time.Duration
-		code      string
-		end       time.Time
+		left  time.Duration
+		early bool
+		code  string
+		end   time.Time
 	}{
-		{10 * time.Second, 2 * time.Second, current, end},
-		{2001 * time.Millisecond, 2 * time.Second, current, end},
-		{2 * time.Second, 2 * time.Second, next, nextEnd},
-		{time.Second, 2 * time.Second, next, nextEnd},
-		{4 * time.Second, 5 * time.Second, current, end}, // older configs: capped
-		{time.Second, 5 * time.Second, next, nextEnd},
-		{time.Second, 0, current, end}, // early switching disabled
+		{10 * time.Second, true, current, end},
+		{2001 * time.Millisecond, true, current, end},
+		{2 * time.Second, true, next, nextEnd},
+		{time.Millisecond, true, next, nextEnd},
+		{2 * time.Second, false, current, end},
+		{time.Millisecond, false, current, end},
 	} {
-		code, e, err := pickCode(a, secret, end.Add(-c.left), c.min)
+		code, e, err := pickCode(a, secret, end.Add(-c.left), c.early)
 		if err != nil || code != c.code || !e.Equal(c.end) {
-			t.Errorf("%v left, min %v: %q %v %v", c.left, c.min, code, e, err)
+			t.Errorf("%v left, early %v: %q %v %v", c.left, c.early, code, e, err)
 		}
 	}
 }

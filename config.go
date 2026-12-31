@@ -23,10 +23,10 @@ var idRE = regexp.MustCompile(`^[a-f0-9]{32}$`)
 type Config struct {
 	Version      int       `json:"version"`
 	ClearSeconds int       `json:"clear_seconds"`
-	MinRemaining int       `json:"min_remaining_seconds"`
 	Sound        bool      `json:"sound,omitempty"`
 	Popup        bool      `json:"popup,omitempty"`
 	Refresh      bool      `json:"refresh_expiring,omitempty"`
+	NextEarly    bool      `json:"next_code_early,omitempty"`
 	Accounts     []Account `json:"accounts"`
 }
 type Store struct{ dir string }
@@ -55,7 +55,7 @@ func (s Store) lock(name string) (func(), error) {
 	return func() { _ = l.Close() }, nil
 }
 func (s Store) read() (Config, error) {
-	c := Config{Version: 1, ClearSeconds: 20, MinRemaining: 2, Accounts: []Account{}}
+	c := Config{Version: 1, ClearSeconds: 20, Accounts: []Account{}}
 	data, e := os.ReadFile(s.path())
 	if errors.Is(e, os.ErrNotExist) {
 		return c, nil
@@ -72,7 +72,7 @@ func (s Store) read() (Config, error) {
 	return c, nil
 }
 func (c Config) validate() error {
-	if c.Version != 1 || c.ClearSeconds < 1 || c.ClearSeconds > 300 || c.MinRemaining < 0 || c.MinRemaining > 9 {
+	if c.Version != 1 || c.ClearSeconds < 1 || c.ClearSeconds > 300 {
 		return errors.New("invalid config version or timing settings")
 	}
 	names := map[string]bool{}

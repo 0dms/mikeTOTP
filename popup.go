@@ -30,13 +30,14 @@ func countdownSteps(now time.Time, l Lease) []popupStep {
 	steps := make([]popupStep, popupSeconds)
 	for i := range steps {
 		at := now.Add(time.Duration(i) * time.Second)
-		valid := max(0, l.end.Sub(at))
+		// The next code, copied early, lasts longer than its period. Showing 32
+		// of 30 seconds would confuse.
+		valid := min(max(0, l.end.Sub(at)), l.period)
 		steps[i].seconds = roundSeconds(valid)
 		if l.period > 0 {
-			// The next code, copied slightly early, is valid for longer.
-			steps[i].fraction = min(1, float64(valid)/float64(l.period))
+			steps[i].fraction = float64(valid) / float64(l.period)
 		}
-		if paste := roundSeconds(l.until.Sub(at)); paste > 0 {
+		if paste := roundSeconds(min(l.until.Sub(at), l.period)); paste > 0 {
 			steps[i].text = fmt.Sprintf("Paste within %d s", paste)
 		} else {
 			steps[i].text = "No longer on the clipboard"

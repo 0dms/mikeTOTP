@@ -28,7 +28,6 @@ file. It goes online only when you ask it to check for updates.
 3. Paste a Base32 TOTP secret **or** a complete `otpauth://totp/...` URI at the
    hidden prompt for each account. Only use your own account secrets.
 4. Leave mikeTOTP running. Press Ctrl+Alt+1 and paste the code wherever needed.
-   If the current code is about to expire, the app copies the next code.
    The code itself is never printed by the app; tray status indicates a copy.
 5. Quit using the tray menu, or press Ctrl+C if it was launched from a terminal.
 
@@ -287,7 +286,7 @@ not protect against a compromised GitHub account.
 | `mikeTOTP --copy university` | Alias for desktop shortcut |
 | `mikeTOTP hotkey university CTRL+SHIFT+1` | Change shortcut |
 | `mikeTOTP hotkey university none` | Remove shortcut |
-| `mikeTOTP settings 20 2` | Clear after at most 20s; use the next code if 2s or less remain |
+| `mikeTOTP settings 20` | Clear the clipboard after at most 20s |
 | `mikeTOTP remove university` | Delete credential and metadata; irreversible |
 | `mikeTOTP config` | Show config file path |
 | `mikeTOTP update` | Install the latest release from GitHub |
@@ -346,11 +345,9 @@ variables or temporary files. `--stdin` requires redirected or piped input.
 ### Clipboard expiry and limitations
 
 By default a code remains until the earliest of 20 seconds, TOTP expiry, or
-replacement. If two seconds or less remain on the current TOTP window, mikeTOTP
-copies the next code instead; it never waits. Most servers accept a slightly
-early code; if one rejects it, paste again a moment later. `settings` accepts a
-1–300 second clearing timeout and 0–2 early seconds (0 always copies the
-current code; larger values in older configurations are treated as 2).
+replacement. mikeTOTP copies the current code, even if it is about to expire,
+unless you turn on one of the two options below. `settings` accepts a 1–300 second
+clearing timeout.
 
 The menu item **Play sound when copied** (off by default) plays a soft
 sound once a code is on the clipboard, a different one if that code expires in
@@ -366,6 +363,12 @@ has less than four seconds left: once it expires, mikeTOTP copies a new code for
 the same account. It does so only if the old code is still on the clipboard, and
 not if the clearing timeout ends first. `mikeTOTP copy` follows the same setting
 (`refresh_expiring` in `config.json`).
+
+The menu item **Use next code in last 2 seconds** (off by default) copies the next
+code right away if two seconds or less are left. Most servers accept a slightly
+early code; if one rejects it, paste again a moment later. `mikeTOTP copy` follows
+this setting too (`next_code_early` in `config.json`). The former
+`min_remaining_seconds` setting is ignored.
 
 A fresh random ownership marker is copied alongside the code. The app clears
 only if the clipboard change signal has not fired **and** both the marker and
