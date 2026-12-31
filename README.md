@@ -4,7 +4,7 @@ A small, offline, multi-account desktop TOTP clipboard utility written in Go.
 Press a configured **global shortcut** or choose an account in the system tray;
 mikeTOTP generates a fresh code and copies it to your clipboard. It does not
 auto-type into other applications or store account secrets in its configuration
-file. It goes online only when you ask it to check for updates.
+file. It goes online only to check for updates, when you ask or if you turn that on.
 
 > Development release. Core logic and builds are tested as listed in
 > [TESTING.md](TESTING.md). Real desktop/vault integration still needs verification
@@ -260,8 +260,12 @@ there, not recorded.
 
 Choose **Check for updates…** in the tray menu. If there is a newer release, the
 item changes to **Install … and restart**. `mikeTOTP update` does the same from a
-terminal, but you restart a running tray yourself. Nothing is checked or
-installed unless you ask, and no account data is sent.
+terminal, but you restart a running tray yourself.
+
+Turn on **Check for updates at start** (off by default) to check each time mikeTOTP
+opens. A window announces each newer release once, with **Install** and **Later**;
+after that, only the menu offers it.
+Nothing is ever installed unless you ask, and no account data is sent.
 
 The matching ZIP is downloaded from this project's GitHub releases, compared
 with `SHA256SUMS.txt`, and test-started before it replaces the old version.

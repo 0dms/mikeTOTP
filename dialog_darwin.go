@@ -4,7 +4,7 @@ package main
 #include <stdlib.h>
 #include <string.h>
 int askAccount(const char *title, const char *info, const char *button, int fields, char **name, char **secret, char **shortcut, const char *error);
-int confirmDelete(const char *title, const char *info);
+int confirmAction(const char *title, const char *info, const char *button, const char *cancel, int destructive);
 void closeDialog(void);
 void showAbout(const char *version, const char *build, const char *info, const char *link);
 int captureShortcut(const char *shortcut);
@@ -49,10 +49,21 @@ func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool)
 }
 
 func confirmDelete(title, info string) bool {
-	t, i := C.CString(title), C.CString(info)
-	defer C.free(unsafe.Pointer(t))
-	defer C.free(unsafe.Pointer(i))
-	return C.confirmDelete(t, i) != 0
+	return confirmAction(title, info, "Delete", "Cancel", 1)
+}
+
+func confirmUpdate(title, info string) bool {
+	return confirmAction(title, info, "Install", "Later", 0)
+}
+
+func confirmAction(title, info, button, cancel string, destructive C.int) bool {
+	text := [4]*C.char{C.CString(title), C.CString(info), C.CString(button), C.CString(cancel)}
+	defer func() {
+		for _, s := range text {
+			C.free(unsafe.Pointer(s))
+		}
+	}()
+	return C.confirmAction(text[0], text[1], text[2], text[3], destructive) != 0
 }
 
 func closeDialog() { C.closeDialog() }

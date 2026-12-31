@@ -107,7 +107,15 @@ func splitForm(out string, fields int) (f accountForm) {
 }
 
 func confirmDelete(title, info string) bool {
-	_, ok := runZenity("--question", "--no-markup", "--default-cancel", "--title="+title, "--text="+title+"\n\n"+info, "--ok-label=Delete", "--cancel-label=Cancel")
+	return confirmAction(title, info, "Delete", "Cancel")
+}
+
+func confirmUpdate(title, info string) bool {
+	return confirmAction(title, info, "Install", "Later")
+}
+
+func confirmAction(title, info, button, cancel string) bool {
+	_, ok := runZenity("--question", "--no-markup", "--default-cancel", "--title="+title, "--text="+title+"\n\n"+info, "--ok-label="+button, "--cancel-label="+cancel)
 	return ok
 }
 

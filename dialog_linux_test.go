@@ -56,8 +56,14 @@ func TestAccountWindow(t *testing.T) {
 	if confirmDelete("Delete?", "Info") {
 		t.Error("cancel confirmed")
 	}
-	fakeZenity(t, "", "0")
-	if !confirmDelete("Delete?", "Info") {
-		t.Error("not confirmed")
+	if confirmUpdate("New version", "Info") {
+		t.Error("later installs")
+	}
+	args := fakeZenity(t, "", "0")
+	if !confirmDelete("Delete?", "Info") || !strings.Contains(args(), "--ok-label=Delete\n--cancel-label=Cancel\n") {
+		t.Errorf("not confirmed: %q", args())
+	}
+	if !confirmUpdate("New version", "Info") || !strings.Contains(args(), "--ok-label=Install\n--cancel-label=Later\n") {
+		t.Errorf("not installed: %q", args())
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -136,6 +137,28 @@ func TestSwapRestoresOldFiles(t *testing.T) {
 		if got, _ := os.ReadFile(filepath.Join(dir, n)); !strings.HasPrefix(string(got), dir) {
 			t.Errorf("%s not restored: %q", n, got)
 		}
+	}
+}
+
+func TestRetry(t *testing.T) {
+	waits := []time.Duration{0, 0, 0}
+	for _, c := range []struct{ failures, calls int }{{0, 1}, {2, 3}, {5, 3}} {
+		calls := 0
+		e := retry(context.Background(), waits, func() error {
+			calls++
+			if calls <= c.failures {
+				return errors.New("offline")
+			}
+			return nil
+		})
+		if calls != c.calls || (e != nil) != (c.failures >= len(waits)) {
+			t.Errorf("%d failures: %d calls, %v", c.failures, calls, e)
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if e := retry(ctx, []time.Duration{time.Hour}, func() error { t.Error("called"); return nil }); e == nil {
+		t.Error("cancellation ignored")
 	}
 }
 

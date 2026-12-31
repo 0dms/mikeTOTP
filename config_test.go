@@ -49,10 +49,12 @@ func TestConfigAndMockVault(t *testing.T) {
 func TestUpdateToggles(t *testing.T) {
 	s := Store{t.TempDir()}
 	for _, on := range []bool{true, false} {
-		if e := s.update(func(c *Config) { c.Sound, c.Popup, c.Refresh, c.NextEarly = on, on, on, on }); e != nil {
+		if e := s.update(func(c *Config) {
+			c.Sound, c.Popup, c.Refresh, c.NextEarly, c.CheckUpdates, c.Announced = on, on, on, on, on, "v9.0.0"
+		}); e != nil {
 			t.Fatal(e)
 		}
-		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.Refresh != on || c.NextEarly != on || c.ClearSeconds != 20 {
+		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.Refresh != on || c.NextEarly != on || c.CheckUpdates != on || c.Announced != "v9.0.0" || c.ClearSeconds != 20 {
 			t.Fatalf("toggles %v not saved: %+v %v", on, c, e)
 		}
 	}
@@ -63,7 +65,7 @@ func TestReadsOlderConfig(t *testing.T) {
 	if e := os.WriteFile(s.path(), []byte(old), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if c, e := s.read(); e != nil || c.ClearSeconds != 15 || c.NextEarly {
+	if c, e := s.read(); e != nil || c.ClearSeconds != 15 || c.NextEarly || c.CheckUpdates {
 		t.Fatalf("%+v %v", c, e)
 	}
 }

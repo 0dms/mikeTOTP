@@ -27,6 +27,8 @@ type Config struct {
 	Popup        bool      `json:"popup,omitempty"`
 	Refresh      bool      `json:"refresh_expiring,omitempty"`
 	NextEarly    bool      `json:"next_code_early,omitempty"`
+	CheckUpdates bool      `json:"check_updates_at_start,omitempty"`
+	Announced    string    `json:"announced_update,omitempty"` // version already shown at start
 	Accounts     []Account `json:"accounts"`
 }
 type Store struct{ dir string }

@@ -102,8 +102,8 @@ func (f *formWindow) record(shortcut string) bool {
 }
 
 // runForm shows d with the given values and waits. Without fields it is a
-// question whose default answer is Cancel.
-func runForm(d dialogSpec, in accountForm, problem string) (out accountForm, ok bool) {
+// question whose default answer is cancel.
+func runForm(d dialogSpec, cancel string, in accountForm, problem string) (out accountForm, ok bool) {
 	<-onUIThread(func() {
 		info := d.info
 		if problem != "" {
@@ -136,7 +136,7 @@ func runForm(d dialogSpec, in accountForm, problem string) (out accountForm, ok 
 		}
 		items = append(items,
 			control{class: classButton, id: idOK, x: width - margin - 116, y: y, w: 56, h: 15, style: wsTabStop | okStyle, text: d.button},
-			control{class: classButton, id: idCancel, x: width - margin - 56, y: y, w: 56, h: 15, style: wsTabStop | cancelStyle, text: "Cancel"})
+			control{class: classButton, id: idCancel, x: width - margin - 56, y: y, w: 56, h: 15, style: wsTabStop | cancelStyle, text: cancel})
 
 		f := &formWindow{}
 		form = f
@@ -207,11 +207,16 @@ func runForm(d dialogSpec, in accountForm, problem string) (out accountForm, ok 
 }
 
 func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool) {
-	return runForm(d, f, problem)
+	return runForm(d, "Cancel", f, problem)
 }
 
 func confirmDelete(title, info string) bool {
-	_, ok := runForm(dialogSpec{title: title, info: info, button: "Delete"}, accountForm{}, "")
+	_, ok := runForm(dialogSpec{title: title, info: info, button: "Delete"}, "Cancel", accountForm{}, "")
+	return ok
+}
+
+func confirmUpdate(title, info string) bool {
+	_, ok := runForm(dialogSpec{title: title, info: info, button: "Install"}, "Later", accountForm{}, "")
 	return ok
 }
 

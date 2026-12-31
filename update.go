@@ -20,7 +20,8 @@ import (
 	"time"
 )
 
-// updateBase is the releases page. It is contacted only when the user asks.
+// updateBase is the releases page. It is contacted only when the user asks, or at
+// start if they turned that on.
 var updateBase = projectURL + "/releases"
 
 const (
@@ -95,6 +96,25 @@ func latestVersion(ctx context.Context) (string, error) {
 		return "", errors.New("no release found")
 	}
 	return v, nil
+}
+
+// startCheckWaits are the pauses before each try of the check at start: right
+// after login, the network may not be ready yet.
+var startCheckWaits = []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute}
+
+// retry calls try after each wait until it succeeds or ctx ends.
+func retry(ctx context.Context, waits []time.Duration, try func() error) (e error) {
+	for _, wait := range waits {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		if e = try(); e == nil {
+			return nil
+		}
+	}
+	return e
 }
 
 // installation is what an update replaces.

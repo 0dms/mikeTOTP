@@ -181,8 +181,8 @@ int askAccount(const char *title, const char *info, const char *button,
 	return result;
 }
 
-// confirmDelete asks before deleting. Delete is never the default button.
-int confirmDelete(const char *title, const char *info) {
+// confirmAction asks a question. The action is never the default button.
+int confirmAction(const char *title, const char *info, const char *button, const char *cancel, int destructive) {
 	__block int result = 0;
 	dispatch_semaphore_t done = dispatch_semaphore_create(0);
 	runMain(^{
@@ -190,10 +190,10 @@ int confirmDelete(const char *title, const char *info) {
 			NSAlert *alert = [[[NSAlert alloc] init] autorelease];
 			alert.messageText = @(title);
 			alert.informativeText = @(info);
-			alert.alertStyle = NSAlertStyleCritical;
-			[alert addButtonWithTitle:@"Cancel"];
-			NSButton *del = [alert addButtonWithTitle:@"Delete"];
-			del.hasDestructiveAction = YES;
+			alert.alertStyle = destructive ? NSAlertStyleCritical : NSAlertStyleInformational;
+			[alert addButtonWithTitle:@(cancel)];
+			NSButton *action = [alert addButtonWithTitle:@(button)];
+			action.hasDestructiveAction = destructive != 0;
 			[alert layout];
 			alert.window.level = NSFloatingWindowLevel;
 			[NSApp activateIgnoringOtherApps:YES];

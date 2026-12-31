@@ -77,11 +77,12 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	request := make(chan string, 1)
 	var wg sync.WaitGroup
 	workerDone := make(chan struct{})
-	var sound, popup, refresh, early atomic.Bool
+	var sound, popup, refresh, early, checkUpdates atomic.Bool
 	popup.Store(c.Popup && popupSupported)
 	sound.Store(c.Sound && soundSupported)
 	refresh.Store(c.Refresh)
 	early.Store(c.NextEarly)
+	checkUpdates.Store(c.CheckUpdates)
 	notify := func(name string) {
 		if sound.Load() {
 			playSound(name)
@@ -188,6 +189,13 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	var updates sync.WaitGroup
 	var updated atomic.Pointer[installation] // set to restart after quitting
 	found := ""                              // guarded by updateBusy
+	showUpdateItem := func() {
+		if found != "" {
+			updateItem.SetTitle("Install " + found + " and restart")
+		} else {
+			updateItem.SetTitle("Check for updates…")
+		}
+	}
 	updateStep := func() error {
 		if found == "" {
 			updateItem.SetTitle("Checking for updates…")
@@ -236,13 +244,69 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				status.SetTitle("Update failed: " + e.Error())
 				confirm("Update failed", e.Error())
 			}
-			if found != "" {
-				updateItem.SetTitle("Install " + found + " and restart")
-			} else {
-				updateItem.SetTitle("Check for updates…")
-			}
+			showUpdateItem()
 			updateBusy.Store(false)
 		}()
+	}
+	// announce tells about version v in a window, once: later starts only offer
+	// it in the menu.
+	announce := func(v string) {
+		markShown := func() {
+			if e := s.update(func(c *Config) { c.Announced = v }); e != nil {
+				fmt.Fprintln(os.Stderr, "Could not save the announced version:", e)
+			}
+		}
+		title := "mikeTOTP " + v + " is available"
+		exe, e := os.Executable()
+		if e == nil {
+			_, e = findInstallation(exe)
+		}
+		if e != nil || !dialogSupported {
+			detail := "Install it from the menu"
+			if e != nil {
+				detail = e.Error() // such as an installed package
+			}
+			markShown()
+			confirm(title, detail)
+			return
+		}
+		openDialog(func() {
+			markShown()
+			if confirmUpdate(title, "You have "+currentVersion()+". Install "+v+" now? mikeTOTP will restart. You can also install it later from the menu.") {
+				update()
+			}
+		})
+	}
+	// checkAtStart only speaks up if there is a newer version.
+	checkAtStart := func(announced string) {
+		defer updates.Done()
+		newer := ""
+		e := retry(ctx, startCheckWaits, func() error {
+			// Skip if just turned off, or if the user is already checking.
+			if !checkUpdates.Load() || !updateBusy.CompareAndSwap(false, true) {
+				return nil
+			}
+			defer updateBusy.Store(false)
+			if found != "" {
+				return nil
+			}
+			updateItem.SetTitle("Checking for updates…")
+			defer showUpdateItem()
+			v, e := latestVersion(ctx)
+			if e != nil {
+				return e
+			}
+			if newerVersion(v, currentVersion()) {
+				found, newer = v, v
+			}
+			return nil
+		})
+		if newer != "" && newer != announced {
+			announce(newer)
+		}
+		if e != nil && ctx.Err() == nil {
+			fmt.Fprintln(os.Stderr, "Could not check for updates:", e)
+		}
 	}
 
 	// buildMenu creates the whole menu; its goroutines end with menuCtx.
@@ -369,6 +433,8 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		if loginSupported() {
 			addToggle("Start at login", "Opens mikeTOTP when you log in", loginEnabled, setLogin)
 		}
+		addToggle("Check for updates at start", "Looks for a new release on GitHub when mikeTOTP opens; asks before installing", checkUpdates.Load,
+			saved(&checkUpdates, func(c *Config) *bool { return &c.CheckUpdates }, func() {}))
 		u := systray.AddMenuItem("", "Looks for a new release on GitHub")
 		updateItem.attach(u)
 		u.Enable()
@@ -399,6 +465,10 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		systray.SetTooltip("mikeTOTP")
 		menuCtx, closeMenu := context.WithCancel(ctx)
 		buildMenu(menuCtx, c)
+		if c.CheckUpdates {
+			updates.Add(1)
+			go checkAtStart(c.Announced)
+		}
 		// Rebuild the menu when the CLI changes the accounts.
 		go func() {
 			defer close(reloadDone)

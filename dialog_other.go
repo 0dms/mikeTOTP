@@ -12,5 +12,6 @@ const (
 func askAccount(dialogSpec, accountForm, string) (accountForm, bool) { return accountForm{}, false }
 func captureShortcut(string) bool                                    { return false }
 func confirmDelete(string, string) bool                              { return false }
+func confirmUpdate(string, string) bool                              { return false }
 func closeDialog()                                                   {}
 func showAbout()                                                     {}
