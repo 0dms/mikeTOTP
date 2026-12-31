@@ -122,9 +122,52 @@ jobs:
             dist/*.rpm
             dist/*.deb
           if-no-files-found: error
+  installer:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mikeTOTP-v*-windows-*
+          path: dist
+          merge-multiple: true
+      - name: Build the Windows installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          version="$(tr -d '[:space:]' < VERSION)"
+          for arch in amd64 arm64; do
+            name="mikeTOTP-v$version-windows-$arch"
+            # Compress-Archive may write backslashes; unzip then only warns (1).
+            unzip -q "dist/$name.zip" -d "dist/$arch" || [ $? = 1 ]
+            mv "dist/$arch/$name" "dist/files-$arch"
+          done
+          makensis -V3 "-DVERSION=$version" packaging/windows-installer.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mikeTOTP-windows-setup
+          path: dist/*-setup.exe
+          if-no-files-found: error
+  installer-test:
+    needs: installer
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mikeTOTP-windows-setup
+          path: dist
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: ./packaging/test-installer.ps1
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, installer-test]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -138,5 +181,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum *.zip *.rpm *.deb > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes
+          sha256sum *.zip *.rpm *.deb *.exe > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes

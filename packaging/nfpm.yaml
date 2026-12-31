@@ -14,6 +14,8 @@ description: |-
 # Not a hard dependency: KDE provides a compatible Secret Service.
 recommends:
   - gnome-keyring
+  - zenity # account windows
+  - sound-theme-freedesktop
 contents:
   - src: ${BINARY}
     dst: /usr/bin/mikeTOTP

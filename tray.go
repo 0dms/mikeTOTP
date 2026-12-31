@@ -135,7 +135,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		return "Shortcut: " + k
 	}
 	addAccount := func() {
-		ask(dialogSpec{"Add account", "Paste the secret key or the otpauth:// link from the website. It is stored in your Keychain. For a shortcut, click its field and press the keys.", "Add", fieldName | fieldSecret | fieldShortcut},
+		ask(dialogSpec{"Add account", "Paste the secret key or the otpauth:// link from the website. It is stored in " + vaultName + ". " + shortcutHelp, "Add", fieldName | fieldSecret | fieldShortcut},
 			accountForm{}, func(f accountForm) error {
 				a, e := s.addFromForm(f)
 				if e == nil {
@@ -145,7 +145,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			})
 	}
 	changeShortcut := func(a Account) {
-		ask(dialogSpec{"Change shortcut for " + a.Name, "Press the keys you want, such as Control-Option-2 or F5. Leave it empty for no shortcut.", "Save", fieldShortcut},
+		ask(dialogSpec{"Change shortcut for " + a.Name, shortcutHelp, "Save", fieldShortcut},
 			accountForm{shortcut: a.Hotkey}, func(f accountForm) error {
 				k, e := s.setShortcut(a.ID, f.shortcut)
 				if e == nil {
@@ -155,7 +155,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			})
 	}
 	replaceSecret := func(a Account) {
-		ask(dialogSpec{"Replace secret key for " + a.Name, "Codes from the current key stop being available here. The old key is removed from your Keychain and cannot be recovered.", "Replace", fieldSecret},
+		ask(dialogSpec{"Replace secret key for " + a.Name, "Codes from the current key stop being available here. The old key is removed from " + vaultName + " and cannot be recovered.", "Replace", fieldSecret},
 			accountForm{}, func(f accountForm) error {
 				e := s.replaceSecret(a.ID, f.secret)
 				if e == nil {
@@ -165,7 +165,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			})
 	}
 	deleteAccount := func(a Account) {
-		if !confirmDelete("Delete "+a.Name+"?", "Its secret key is removed from your Keychain. This cannot be undone. Make sure you can still sign in to that account another way.") || ctx.Err() != nil {
+		if !confirmDelete("Delete "+a.Name+"?", "Its secret key is removed from "+vaultName+". This cannot be undone. Make sure you can still sign in to that account another way.") || ctx.Err() != nil {
 			return
 		}
 		if e := s.deleteAccount(a.ID); e != nil {

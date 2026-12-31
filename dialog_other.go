@@ -1,9 +1,13 @@
-//go:build !darwin
+//go:build !darwin && !linux && !windows
 
 package main
 
-// Dialogs are only implemented on macOS.
-const dialogSupported = false
+// Dialogs are not implemented here.
+const (
+	dialogSupported = false
+	vaultName       = ""
+	shortcutHelp    = ""
+)
 
 func askAccount(dialogSpec, accountForm, string) (accountForm, bool) { return accountForm{}, false }
 func captureShortcut(string) bool                                    { return false }

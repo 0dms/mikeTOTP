@@ -22,7 +22,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/mikeTOTP.iconset" -o packaging/mikeTOTP.icns
 
-# Windows: the plain lock. Go links the .syso files into the .exe by itself.
+# Windows: the plain lock and the manifest. Go links the .syso files into the .exe by itself.
 pngs=()
 for size in 16 24 32 48 64 128 256; do
   rsvg-convert -w "$size" -h "$size" packaging/miketotp.svg -o "$tmp/$size.png"
@@ -30,5 +30,5 @@ for size in 16 24 32 48 64 128 256; do
 done
 magick "${pngs[@]}" "$tmp/mikeTOTP.ico"
 for arch in amd64 arm64; do
-  go run github.com/akavel/rsrc@v0.10.2 -arch "$arch" -ico "$tmp/mikeTOTP.ico" -o "icon_windows_$arch.syso"
+  go run github.com/akavel/rsrc@v0.10.2 -arch "$arch" -ico "$tmp/mikeTOTP.ico" -manifest packaging/windows.manifest -o "icon_windows_$arch.syso"
 done

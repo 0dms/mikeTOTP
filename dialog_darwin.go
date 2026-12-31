@@ -17,7 +17,11 @@ import (
 	"unsafe"
 )
 
-const dialogSupported = true
+const (
+	dialogSupported = true
+	vaultName       = "your Keychain"
+	shortcutHelp    = "Press the keys you want, such as Control-Option-2 or F5. Leave it empty for no shortcut."
+)
 
 // askAccount shows d filled with f and an optional problem to correct.
 // It returns false if the user cancelled.

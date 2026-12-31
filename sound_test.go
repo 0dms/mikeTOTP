@@ -6,10 +6,18 @@ import (
 )
 
 func TestSoundsExist(t *testing.T) {
-	for _, s := range []string{soundCopied, soundExpiring, soundFailed} {
-		if !soundExists(s) {
-			t.Errorf("missing macOS sound %q", s)
+	names := []string{soundCopied, soundExpiring, soundFailed}
+	missing := 0
+	for _, s := range names {
+		if !soundSupported || !soundExists(s) {
+			missing++
 		}
+	}
+	if missing == len(names) {
+		t.Skip("no system sounds here")
+	}
+	if missing != 0 {
+		t.Errorf("%d of %q missing", missing, names)
 	}
 }
 

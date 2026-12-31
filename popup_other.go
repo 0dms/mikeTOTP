@@ -1,8 +1,8 @@
-//go:build !darwin
+//go:build !darwin && !linux && !windows
 
 package main
 
-// The popup is only implemented on macOS.
+// The popup is not implemented here.
 const popupSupported = false
 
 func showPopup(string, ...string) {}

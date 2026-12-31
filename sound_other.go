@@ -1,8 +1,8 @@
-//go:build !darwin
+//go:build !darwin && !linux && !windows
 
 package main
 
-// Sounds are only implemented on macOS.
+// Sounds are not implemented here.
 const (
 	soundSupported = false
 	soundCopied    = ""
@@ -10,4 +10,5 @@ const (
 	soundFailed    = ""
 )
 
-func playSound(string) {}
+func playSound(string)        {}
+func soundExists(string) bool { return false }

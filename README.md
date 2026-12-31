@@ -181,7 +181,15 @@ Do not disable Gatekeeper. Build locally if necessary.
 
 ### Windows (x64 and ARM64)
 
-From PowerShell after installing Go:
+The easiest way is `mikeTOTP-v…-windows-setup.exe` from the release page. It
+installs for your user only, without administrator rights, adds mikeTOTP to the
+Start menu and can start it when you sign in. Windows may warn that the publisher
+is unknown, because the installer is not signed. To update, use the tray menu or
+run a newer installer after quitting mikeTOTP. Uninstall it in Windows Settings;
+your accounts and their secrets are kept, so delete accounts first if you do not
+want that.
+
+To build it yourself, in PowerShell after installing Go:
 
 ```powershell
 $env:CGO_ENABLED = "0"
@@ -197,17 +205,21 @@ runs the tray with no console window; it uses the same account store. To
 autostart, create a shortcut to the GUI executable in the per-user Startup
 folder (Win+R, `shell:startup`). The binaries are not Authenticode signed.
 
-## Managing accounts from the menu (macOS)
+## Managing accounts from the menu
 
 Choose **Add account…** in the menu, then enter a name, the Base32 secret or
 `otpauth://` link, and optionally a shortcut. The secret is hidden and goes to
-the Keychain. Use `mikeTOTP add` for a non-default algorithm, digits or period
+the system credential store. Use `mikeTOTP add` for a non-default algorithm, digits or period
 when you do not have a link.
 
 **Manage accounts** lets you change an account's shortcut, replace its secret
 key, or delete it. In a shortcut field, press the keys you want or type them;
-combinations that macOS uses itself may act instead of being recorded. Replacing or deleting removes the old secret from the
-Keychain permanently.
+combinations that the system uses itself may act instead of being recorded.
+Replacing or deleting removes the old secret from the credential store permanently.
+
+On Linux these windows need `zenity`, which the RPM and `.deb` recommend. Without
+it the menu items are missing; use the command line instead. Shortcuts are typed
+there, not recorded.
 
 ## Updates
 
@@ -306,11 +318,13 @@ early code; if one rejects it, paste again a moment later. `settings` accepts a
 1–300 second clearing timeout and 0–2 early seconds (0 always copies the
 current code; larger values in older configurations are treated as 2).
 
-On macOS, the menu item **Play sound when copied** (off by default) plays a soft
+The menu item **Play sound when copied** (off by default) plays a soft
 sound once a code is on the clipboard, a different one if that code expires in
 less than four seconds, and another if copying fails.
 **Show popup when copied** (also off by default) briefly shows the account and
-how long the code is valid, never the code itself.
+how long the code is valid, never the code itself. On Linux, sounds need the
+freedesktop sound theme and `pw-play` or `paplay`; the popup is a desktop
+notification.
 
 The menu item **Replace expiring code** (off by default) helps when a copied code
 has less than four seconds left: once it expires, mikeTOTP copies a new code for
@@ -393,6 +407,7 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `packaging/Info.plist`: menu-bar macOS app bundle
 - `packaging/miketotp.svg`: app icon; after changing it, run `packaging/make-icons.sh`
   on a Mac to update `packaging/mikeTOTP.icns` and `icon_windows_*.syso`
+- `packaging/windows-installer.nsi`, `packaging/test-installer.ps1`: Windows installer and its test
 - `packaging/nfpm.yaml`, `packaging/test-*.sh`: Linux packages and their install tests
 - `.github/workflows/build.yml`: cross-platform CI and tagged release
 
