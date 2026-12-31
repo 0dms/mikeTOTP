@@ -73,9 +73,10 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	request := make(chan string, 1)
 	var wg sync.WaitGroup
 	workerDone := make(chan struct{})
-	var sound, popup atomic.Bool
+	var sound, popup, refresh atomic.Bool
 	popup.Store(c.Popup && popupSupported)
 	sound.Store(c.Sound && soundSupported)
+	refresh.Store(c.Refresh)
 	notify := func(name string) {
 		if sound.Load() {
 			playSound(name)
@@ -351,6 +352,8 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						showPopup("Popup turned on", slices.Repeat([]string{"Appears when a code is copied"}, popupSeconds)...)
 					}))
 		}
+		addToggle("Replace expiring code", "If a copied code has less than four seconds left, copies a new one when it expires", refresh.Load,
+			saved(&refresh, func(c *Config) *bool { return &c.Refresh }, func() {}))
 		if loginSupported() {
 			addToggle("Start at login", "Opens mikeTOTP when you log in", loginEnabled, setLogin)
 		}
@@ -463,12 +466,22 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				return ok
 			}
 			type copyResult struct {
-				name  string
-				lease Lease
-				err   error
+				name    string
+				lease   Lease
+				err     error
+				refresh bool // replaces the current lease
 			}
 			results := make(chan copyResult, 1)
 			pending := false
+			currentName := ""
+			startCopy := func(name string, old *Lease) {
+				pending = true
+				status.SetTitle("Preparing code…")
+				go func() {
+					l, e := copyAccount(ctx, s, b, name, old)
+					results <- copyResult{name, l, e, old != nil}
+				}()
+			}
 			for {
 				select {
 				case <-ctx.Done():
@@ -484,11 +497,16 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					if pending {
 						continue
 					}
-					pending = true
-					status.SetTitle("Preparing code…")
-					go func() { l, e := copyAccount(ctx, s, b, name); results <- copyResult{name, l, e} }()
+					startCopy(name, nil)
 				case r := <-results:
 					pending = false
+					if r.err != nil && r.refresh {
+						finish() // the old code has expired
+					}
+					if errors.Is(r.err, errNotOwned) {
+						status.SetTitle("Clipboard changed")
+						continue
+					}
 					if r.err != nil {
 						status.SetTitle("Copy failed — see terminal")
 						fmt.Fprintln(os.Stderr, "Copy failed:", r.err)
@@ -503,6 +521,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					l := r.lease
 					stopTimer()
 					current = &l
+					currentName = r.name
 					timer = time.NewTimer(time.Until(l.until))
 					deadline = timer.C
 					replaced = l.replaced
@@ -512,6 +531,11 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						showPopup(r.name+" code copied", validityLines(time.Now(), l)...)
 					}
 				case <-deadline:
+					if current != nil && current.refresh && !pending {
+						old := *current
+						startCopy(currentName, &old)
+						continue
+					}
 					if finish() {
 						status.SetTitle("Clipboard expiry reached")
 					}

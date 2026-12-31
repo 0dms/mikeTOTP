@@ -49,10 +49,10 @@ func TestConfigAndMockVault(t *testing.T) {
 func TestUpdateToggles(t *testing.T) {
 	s := Store{t.TempDir()}
 	for _, on := range []bool{true, false} {
-		if e := s.update(func(c *Config) { c.Sound, c.Popup = on, on }); e != nil {
+		if e := s.update(func(c *Config) { c.Sound, c.Popup, c.Refresh = on, on, on }); e != nil {
 			t.Fatal(e)
 		}
-		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.ClearSeconds != 20 {
+		if c, e := s.read(); e != nil || c.Sound != on || c.Popup != on || c.Refresh != on || c.ClearSeconds != 20 {
 			t.Fatalf("toggles %v not saved: %+v %v", on, c, e)
 		}
 	}

@@ -26,6 +26,7 @@ type Config struct {
 	MinRemaining int       `json:"min_remaining_seconds"`
 	Sound        bool      `json:"sound,omitempty"`
 	Popup        bool      `json:"popup,omitempty"`
+	Refresh      bool      `json:"refresh_expiring,omitempty"`
 	Accounts     []Account `json:"accounts"`
 }
 type Store struct{ dir string }

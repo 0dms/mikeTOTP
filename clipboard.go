@@ -60,7 +60,10 @@ type Lease struct {
 	until       time.Time // clipboard is cleared
 	end         time.Time // code expires
 	replaced    <-chan struct{}
+	refresh     bool // copy a new code at until instead of clearing
 }
+
+var errNotOwned = errors.New("clipboard no longer holds the copied code")
 
 func (l Lease) lost() bool {
 	select {
@@ -71,21 +74,27 @@ func (l Lease) lost() bool {
 	}
 }
 
-// clearOwned intentionally fails closed: never erase if any check fails.
-func clearOwned(ctx context.Context, b clipBackend, l Lease) error {
+// owned reports whether the clipboard still holds l. It fails closed: any
+// failed check counts as not owned.
+func owned(ctx context.Context, b clipBackend, l Lease) bool {
 	if l.lost() {
-		return nil
+		return false
 	}
 	code, token, e := b.read(ctx)
-	if e != nil {
-		return nil
-	}
-	if !bytes.Equal([]byte(token), []byte(l.token)) || code != l.code || l.lost() {
+	return e == nil && token == l.token && code == l.code && !l.lost()
+}
+
+// clearOwned never erases a clipboard that is not known to hold l.
+func clearOwned(ctx context.Context, b clipBackend, l Lease) error {
+	if !owned(ctx, b, l) {
 		return nil
 	}
 	return b.clear(ctx)
 }
-func copyAccount(ctx context.Context, s Store, b clipBackend, name string) (Lease, error) {
+
+// copyAccount copies a code for the named account. If old is not nil, it only
+// replaces that lease and returns errNotOwned if the clipboard has changed.
+func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *Lease) (Lease, error) {
 	// Read the latest configuration on every activation.
 	c, e := s.read()
 	if e != nil {
@@ -122,18 +131,31 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string) (Leas
 	}
 	writeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	if old != nil && !owned(writeCtx, b, *old) {
+		return Lease{}, errNotOwned
+	}
 	changed, e := b.publish(writeCtx, code, token)
 	if e != nil {
 		return Lease{}, errors.New("clipboard write failed")
 	}
-	until := time.Now().Add(time.Duration(c.ClearSeconds) * time.Second)
+	now := time.Now()
+	until := now.Add(time.Duration(c.ClearSeconds) * time.Second)
 	if end.Before(until) {
 		until = end
 	}
-	return Lease{code: code, token: token, until: until, end: end, replaced: changed}, nil
+	l := Lease{code: code, token: token, until: until, end: end, replaced: changed}
+	l.refresh = c.Refresh && shouldRefresh(now, l)
+	return l, nil
 }
 
-// expiringSoon is the validity below which a copied code gets a warning sound.
+// shouldRefresh reports whether a code copied at now expires too soon to be
+// useful. A shorter clipboard timeout still wins: then the code is just cleared.
+func shouldRefresh(now time.Time, l Lease) bool {
+	return l.end.Sub(now) < expiringSoon && !l.until.Before(l.end)
+}
+
+// expiringSoon is the validity below which a copied code gets a warning sound
+// and, if enabled, is replaced by a new code when it expires.
 const expiringSoon = 4 * time.Second
 
 // copiedSound returns the sound for a code copied at now. It depends on when the
@@ -160,18 +182,33 @@ func copyCLI(ctx context.Context, s Store, name string) error {
 		return fmt.Errorf("clipboard unavailable in this session: %w", e)
 	}
 	b := systemClip{}
-	l, e := copyAccount(ctx, s, b, name)
+	l, e := copyAccount(ctx, s, b, name, nil)
 	if e != nil {
 		return e
 	}
 	fmt.Println("TOTP copied to clipboard.")
-	t := time.NewTimer(time.Until(l.until))
-	defer t.Stop()
-	select {
-	case <-l.replaced:
-		return nil
-	case <-ctx.Done():
-	case <-t.C:
+	for {
+		t := time.NewTimer(time.Until(l.until))
+		select {
+		case <-l.replaced:
+			t.Stop()
+			return nil
+		case <-ctx.Done():
+			t.Stop()
+			return finishLease(s, b, l)
+		case <-t.C:
+		}
+		if !l.refresh {
+			return finishLease(s, b, l)
+		}
+		next, e := copyAccount(ctx, s, b, name, &l)
+		if errors.Is(e, errNotOwned) {
+			return nil
+		}
+		if e != nil {
+			return errors.Join(e, finishLease(s, b, l))
+		}
+		l = next
+		fmt.Println("That code expired; a new one was copied.")
 	}
-	return finishLease(s, b, l)
 }

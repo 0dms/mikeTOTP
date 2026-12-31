@@ -312,6 +312,12 @@ less than four seconds, and another if copying fails.
 **Show popup when copied** (also off by default) briefly shows the account and
 how long the code is valid, never the code itself.
 
+The menu item **Replace expiring code** (off by default) helps when a copied code
+has less than four seconds left: once it expires, mikeTOTP copies a new code for
+the same account. It does so only if the old code is still on the clipboard, and
+not if the clearing timeout ends first. `mikeTOTP copy` follows the same setting
+(`refresh_expiring` in `config.json`).
+
 A fresh random ownership marker is copied alongside the code. The app clears
 only if the clipboard change signal has not fired **and** both the marker and
 code still match. A new copy from mikeTOTP has a new marker, even if the code
