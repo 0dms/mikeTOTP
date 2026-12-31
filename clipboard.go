@@ -59,7 +59,7 @@ type Lease struct {
 	code, token string
 	until       time.Time     // clipboard is cleared
 	end         time.Time     // code expires
-	full        time.Duration // longest possible time until it is cleared
+	period      time.Duration // full validity of a code
 	replaced    <-chan struct{}
 	refresh     bool // copy a new code at until instead of clearing
 }
@@ -145,7 +145,7 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *
 		until = end
 	}
 	l := Lease{code: code, token: token, until: until, end: end, replaced: changed}
-	l.full = min(time.Duration(c.ClearSeconds), time.Duration(a.Period)) * time.Second
+	l.period = time.Duration(a.Period) * time.Second
 	l.refresh = c.Refresh && shouldRefresh(now, l)
 	return l, nil
 }

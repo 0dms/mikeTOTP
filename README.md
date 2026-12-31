@@ -328,7 +328,8 @@ The menu item **Play sound when copied** (off by default) plays a soft
 sound once a code is on the clipboard, a different one if that code expires in
 less than four seconds, and another if copying fails.
 **Show popup when copied** (also off by default) briefly shows the account and
-a countdown of how long the code can be pasted, never the code itself. On Linux, sounds need the
+a circle with the seconds the code stays valid, never the code itself. A half circle
+means half of its period is left. On Linux, sounds need the
 freedesktop sound theme and `pw-play` or `paplay`; the popup is a desktop
 notification.
 

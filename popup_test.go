@@ -7,17 +7,20 @@ import (
 
 func TestCountdownSteps(t *testing.T) {
 	now := time.Unix(1000, 0)
-	l := Lease{until: now.Add(15 * time.Second), end: now.Add(28 * time.Second), full: 20 * time.Second}
-	got := countdownSteps(now, l)
-	if len(got) != popupSeconds || got[0] != (popupStep{"Ready to paste", 15, 0.75}) || got[2].seconds != 13 {
-		t.Errorf("%+v", got)
-	}
-	l.until = now.Add(time.Second)
-	if got = countdownSteps(now, l); got[0].seconds != 1 || got[1] != (popupStep{"No longer on the clipboard", 0, 0}) {
-		t.Errorf("%+v", got)
-	}
-	l.until = now.Add(time.Hour)
-	if got = countdownSteps(now, l); got[0].fraction != 1 {
-		t.Errorf("%+v", got)
+	at := func(s int) time.Time { return now.Add(time.Duration(s) * time.Second) }
+	for _, c := range []struct {
+		until, end  int
+		first, last popupStep
+	}{
+		{15, 15, popupStep{"Paste within 15 s", 15, 0.5}, popupStep{"Paste within 13 s", 13, 13.0 / 30}},
+		{20, 30, popupStep{"Paste within 20 s", 30, 1}, popupStep{"Paste within 18 s", 28, 28.0 / 30}},
+		{20, 32, popupStep{"Paste within 20 s", 32, 1}, popupStep{"Paste within 18 s", 30, 1}},
+		{1, 15, popupStep{"Paste within 1 s", 15, 0.5}, popupStep{"No longer on the clipboard", 13, 13.0 / 30}},
+		{1, 1, popupStep{"Paste within 1 s", 1, 1.0 / 30}, popupStep{"No longer on the clipboard", 0, 0}},
+	} {
+		got := countdownSteps(now, Lease{until: at(c.until), end: at(c.end), period: 30 * time.Second})
+		if len(got) != popupSeconds || got[0] != c.first || got[popupSeconds-1] != c.last {
+			t.Errorf("%d/%d: %+v", c.until, c.end, got)
+		}
 	}
 }

@@ -1,6 +1,9 @@
 package main
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 const popupSeconds = 3
 
@@ -20,18 +23,26 @@ func showPopup(title string, lines ...string) {
 	displayPopup(title, steps)
 }
 
-// countdownSteps shows how long a copied code can be pasted.
+// countdownSteps shows the validity of a copied code: half a circle is half of
+// its period. The text tells how long it can be pasted, as the clipboard may be
+// cleared before the code expires.
 func countdownSteps(now time.Time, l Lease) []popupStep {
 	steps := make([]popupStep, popupSeconds)
 	for i := range steps {
-		left := max(0, l.until.Sub(now)-time.Duration(i)*time.Second)
-		steps[i] = popupStep{"Ready to paste", int((left + time.Second/2) / time.Second), 0}
-		if l.full > 0 {
-			steps[i].fraction = min(1, float64(left)/float64(l.full))
+		at := now.Add(time.Duration(i) * time.Second)
+		valid := max(0, l.end.Sub(at))
+		steps[i].seconds = roundSeconds(valid)
+		if l.period > 0 {
+			// The next code, copied slightly early, is valid for longer.
+			steps[i].fraction = min(1, float64(valid)/float64(l.period))
 		}
-		if steps[i].seconds == 0 {
+		if paste := roundSeconds(l.until.Sub(at)); paste > 0 {
+			steps[i].text = fmt.Sprintf("Paste within %d s", paste)
+		} else {
 			steps[i].text = "No longer on the clipboard"
 		}
 	}
 	return steps
 }
+
+func roundSeconds(d time.Duration) int { return int((d + time.Second/2) / time.Second) }
