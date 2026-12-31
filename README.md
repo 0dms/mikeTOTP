@@ -147,7 +147,19 @@ X-GNOME-Autostart-enabled=true
 
 ### macOS (Intel and Apple Silicon)
 
-Use a native Mac with Xcode Command Line Tools installed:
+The easiest way is `mikeTOTP-v…-macos-installer.dmg` from the release page, for
+both Intel and Apple silicon. It installs to the Applications folder in your
+home folder, without an administrator password, and opens the app. If mikeTOTP
+is running, the installer quits it first. If you already have the app in the
+main Applications folder, delete that copy afterwards.
+
+The installer is not notarized by Apple, so macOS blocks it the first time. The
+disk image includes a page in English and French that shows what to do: open the installer once, then choose **Open Anyway** under **System Settings → Privacy & Security**.
+To uninstall, turn off **Start at login**, quit the app and move it to the Trash.
+Your accounts and their secrets are kept, so delete accounts first if you do not
+want that.
+
+To build it yourself, use a native Mac with Xcode Command Line Tools installed:
 
 ```sh
 xcode-select --install
@@ -415,6 +427,8 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `packaging/miketotp.svg`: app icon; after changing it, run `packaging/make-icons.sh`
   on a Mac to update `packaging/mikeTOTP.icns` and `icon_windows_*.syso`
 - `packaging/windows-installer.nsi`, `packaging/test-installer.ps1`: Windows installer and its test
+- `packaging/make-mac-installer.sh`, `packaging/mac-installer/`, `packaging/mac-readme.html`, `packaging/test-mac-installer.sh`:
+  macOS installer and its test
 - `packaging/nfpm.yaml`, `packaging/test-*.sh`: Linux packages and their install tests
 - `.github/workflows/build.yml`: cross-platform CI and tagged release
 

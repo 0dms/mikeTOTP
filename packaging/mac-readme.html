@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>mikeTOTP – Read me first / Lisez-moi</title>
+<style>
+:root{color-scheme:light dark;--line:#d5d8da;--soft:#f3f5f6;--quiet:#5f666b;--teal:#11717b}
+@media(prefers-color-scheme:dark){:root{--line:#44494c;--soft:#2a2d2f;--quiet:#a4abb0;--teal:#5cc3cd}}
+body{font:16px/1.5 -apple-system,sans-serif;max-width:620px;margin:40px auto;padding:0 24px}
+h1{font-size:26px;margin-bottom:4px}p{margin:6px 0}.q{color:var(--quiet)}
+ol{list-style:none;padding:0;counter-reset:n}
+li{counter-increment:n;position:relative;padding:0 0 26px 52px}
+li::before{content:counter(n);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;background:var(--teal);color:Canvas;font-weight:600;display:grid;place-items:center}
+h2{font-size:18px;margin:0;line-height:32px}
+.w{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:14px 16px;margin-top:10px;font-size:14px}
+.r{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.b{border:1px solid var(--line);background:Canvas;border-radius:6px;padding:3px 12px;white-space:nowrap}
+.k{outline:3px solid var(--teal);outline-offset:2px}
+a{color:var(--teal)}
+nav{text-align:right}button{font:inherit;font-size:14px;color:inherit;background:none;border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);font-weight:600}
+</style></head><body>
+<nav hidden><button data-to="en" lang="en">English</button> <button data-to="fr" lang="fr">Français</button></nav>
+<section lang="en">
+<h1>How to install mikeTOTP</h1>
+<p class="q">macOS blocks the installer the first time, because it is not registered with Apple. You allow it once.</p>
+<ol>
+<li><h2>Double-click “2. mikeTOTP Installer”</h2>
+<p>macOS says it was not opened. Click <b>Done</b>, not Move to Trash.</p>
+<div class="w"><p><b>“2. mikeTOTP Installer.pkg” Not Opened</b></p><div class="r"><span class="b">Move to Trash</span><span class="b k">Done</span></div></div></li>
+<li><h2>Allow it in System Settings</h2>
+<p>Open <a href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"><b>Privacy &amp; Security</b></a> in System Settings, scroll down to Security and click <b>Open Anyway</b>. macOS may ask for your password.</p>
+<div class="w r"><span>“2. mikeTOTP Installer.pkg” was blocked to protect your Mac.</span><span class="b k">Open Anyway</span></div></li>
+<li><h2>Follow the installer</h2>
+<p>mikeTOTP then opens by itself. Click the lock icon in the menu bar and choose <b>Add account…</b></p></li>
+</ol>
+<p class="q">Only do this if you downloaded the file from <a href="https://github.com/0dms/mikeTOTP/releases">github.com/0dms/mikeTOTP</a>.</p>
+</section>
+<section lang="fr">
+<h1>Comment installer mikeTOTP</h1>
+<p class="q">macOS bloque l’installateur la première fois, car il n’est pas enregistré auprès d’Apple. Vous l’autorisez une seule fois.</p>
+<ol>
+<li><h2>Double-cliquez sur « 2. mikeTOTP Installer »</h2>
+<p>macOS indique qu’il n’a pas été ouvert. Cliquez sur <b>Terminé</b>, et non sur Placer dans la corbeille.</p>
+<div class="w"><p><b>« 2. mikeTOTP Installer.pkg » n’a pas été ouvert</b></p><div class="r"><span class="b">Placer dans la corbeille</span><span class="b k">Terminé</span></div></div></li>
+<li><h2>Autorisez-le dans Réglages Système</h2>
+<p>Ouvrez <a href="x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"><b>Confidentialité et sécurité</b></a> dans Réglages Système, descendez jusqu’à Sécurité et cliquez sur <b>Ouvrir quand même</b>. macOS peut demander votre mot de passe.</p>
+<div class="w r"><span>« 2. mikeTOTP Installer.pkg » a été bloqué pour protéger votre Mac.</span><span class="b k">Ouvrir quand même</span></div></li>
+<li><h2>Suivez l’installateur</h2>
+<p>mikeTOTP s’ouvre ensuite tout seul. Cliquez sur le cadenas dans la barre des menus et choisissez <b>Add account…</b> pour ajouter un compte.</p></li>
+</ol>
+<p class="q">Faites-le seulement si vous avez téléchargé le fichier depuis <a href="https://github.com/0dms/mikeTOTP/releases">github.com/0dms/mikeTOTP</a>.</p>
+</section>
+<script>
+// Without scripts, both languages are shown.
+const show = to => {
+  for (const e of document.querySelectorAll('section')) e.hidden = e.lang !== to;
+  for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.to === to);
+  document.documentElement.lang = to;
+};
+for (const b of document.querySelectorAll('button')) b.onclick = () => show(b.dataset.to);
+document.querySelector('nav').hidden = false;
+show(navigator.language.startsWith('fr') ? 'fr' : 'en');
+</script>
+</body></html>

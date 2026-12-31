@@ -165,9 +165,34 @@ jobs:
       - name: Install, check and uninstall
         shell: pwsh
         run: ./packaging/test-installer.ps1
+  mac-installer:
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mikeTOTP-v*-darwin-*
+          path: dist
+          merge-multiple: true
+      - name: Build the macOS installer
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          for arch in amd64 arm64; do
+            ditto -x -k "dist/mikeTOTP-v$version-darwin-$arch.zip" dist
+          done
+          packaging/make-mac-installer.sh "dist/mikeTOTP-v$version-darwin-amd64/mikeTOTP.app" \
+            "dist/mikeTOTP-v$version-darwin-arm64/mikeTOTP.app" "dist/mikeTOTP-v$version-macos-installer.dmg"
+      - name: Install, check and remove
+        run: packaging/test-mac-installer.sh dist/*-macos-installer.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mikeTOTP-macos-installer
+          path: dist/*-macos-installer.dmg
+          if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, installer-test]
+    needs: [build, installer-test, mac-installer]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -181,5 +206,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum *.zip *.rpm *.deb *.exe > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb *.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes
+          sha256sum *.zip *.rpm *.deb *.exe *.dmg > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb *.exe *.dmg SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Asks a running mikeTOTP app of this user to quit, as only one can run.
+pattern='/mikeTOTP\.app/Contents/MacOS/mikeTOTP'
+pkill -TERM -U "$(id -u)" -f "$pattern" || exit 0
+for _ in {1..40}; do
+  pgrep -U "$(id -u)" -f "$pattern" > /dev/null || exit 0
+  sleep 0.25
+done
+echo "mikeTOTP is still running. Quit it from its menu, then install again." >&2
+exit 1

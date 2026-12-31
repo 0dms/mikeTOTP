@@ -1,0 +1,3 @@
+#!/bin/bash
+# Opens the app, except when installed with the installer command.
+[ -n "${COMMAND_LINE_INSTALL:-}" ] || /usr/bin/open "$2/mikeTOTP.app" || true
