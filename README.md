@@ -50,6 +50,22 @@ go vet ./...
 
 ### Linux (AlmaLinux 9/10, Debian, Ubuntu, etc.)
 
+The easiest way on any distribution is `mikeTOTP-v…-linux-installer.sh` from the
+release page, for both x86-64 and ARM64. Run it as your normal user, without `sudo`:
+
+```sh
+sh mikeTOTP-v*-linux-installer.sh
+```
+
+It installs in `~/.local`, adds mikeTOTP to the applications menu, asks whether to
+start it when you log in and opens it. It names anything useful that is missing,
+such as `zenity`, but does not install it. If mikeTOTP is running, it quits it
+first. To update, use the tray menu or run a newer installer. Run it with
+`--uninstall` to remove the app; your accounts and their secrets are kept.
+
+There are also [RPM and deb packages](#rpm-and-deb-packages-x86-64-and-arm64).
+To build it yourself:
+
 The Linux build uses pure Go, so no X11/GTK development headers are required.
 Install Go using your distribution's packages if the version is new enough,
 or an official distribution from https://go.dev/dl/. On AlmaLinux 10, for
@@ -429,6 +445,8 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `packaging/windows-installer.nsi`, `packaging/test-installer.ps1`: Windows installer and its test
 - `packaging/make-mac-installer.sh`, `packaging/mac-installer/`, `packaging/mac-readme.html`, `packaging/test-mac-installer.sh`:
   macOS installer and its test
+- `packaging/linux-installer.sh`, `packaging/make-linux-installer.sh`, `packaging/test-linux-installer.sh`:
+  Linux installer and its test
 - `packaging/nfpm.yaml`, `packaging/test-*.sh`: Linux packages and their install tests
 - `.github/workflows/build.yml`: cross-platform CI and tagged release
 

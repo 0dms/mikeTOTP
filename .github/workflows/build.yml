@@ -165,6 +165,47 @@ jobs:
       - name: Install, check and uninstall
         shell: pwsh
         run: ./packaging/test-installer.ps1
+  linux-installer:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mikeTOTP-v*-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Build the Linux installer
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          for arch in amd64 arm64; do
+            unzip -q "dist/mikeTOTP-v$version-linux-$arch.zip" -d dist
+          done
+          packaging/make-linux-installer.sh "dist/mikeTOTP-v$version-linux-amd64/mikeTOTP" \
+            "dist/mikeTOTP-v$version-linux-arm64/mikeTOTP" "dist/mikeTOTP-v$version-linux-installer.sh"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mikeTOTP-linux-installer
+          path: dist/*-linux-installer.sh
+          if-no-files-found: error
+  linux-installer-test:
+    needs: linux-installer
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mikeTOTP-linux-installer
+          path: dist
+      - name: Install, check and uninstall
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils
+          packaging/test-linux-installer.sh dist/*-linux-installer.sh
   mac-installer:
     needs: build
     runs-on: macos-15-intel
@@ -192,7 +233,7 @@ jobs:
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, installer-test, mac-installer]
+    needs: [build, installer-test, mac-installer, linux-installer-test]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -206,5 +247,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
-          sha256sum *.zip *.rpm *.deb *.exe *.dmg > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb *.exe *.dmg SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes
+          sha256sum *.zip *.rpm *.deb *.exe *.dmg *.sh > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" *.zip *.rpm *.deb *.exe *.dmg *.sh SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --generate-notes

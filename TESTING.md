@@ -42,7 +42,7 @@ The supplied GitHub Actions workflow has **not** been run. Native macOS
 builds require its SDK and native runners.
 
 The workflow opens the Windows account window and popup on Windows runners and
-installs and removes the Windows and macOS installers. The Linux account window is
+installs and removes the Windows, macOS and Linux installers. The Linux account window is
 tested with a stand-in for zenity. How these look, the sounds and the Linux
 notification need a manual check.
 
