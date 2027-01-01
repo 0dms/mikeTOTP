@@ -61,10 +61,7 @@ type Lease struct {
 	end         time.Time     // code expires
 	period      time.Duration // full validity of a code
 	replaced    <-chan struct{}
-	refresh     bool // copy a new code at until instead of clearing
 }
-
-var errNotOwned = errors.New("clipboard no longer holds the copied code")
 
 func (l Lease) lost() bool {
 	select {
@@ -93,9 +90,8 @@ func clearOwned(ctx context.Context, b clipBackend, l Lease) error {
 	return b.clear(ctx)
 }
 
-// copyAccount copies a code for the named account. If old is not nil, it only
-// replaces that lease and returns errNotOwned if the clipboard has changed.
-func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *Lease) (Lease, error) {
+// copyAccount copies a code for the named account.
+func copyAccount(ctx context.Context, s Store, b clipBackend, name string) (Lease, error) {
 	// Read the latest configuration on every activation.
 	c, e := s.read()
 	if e != nil {
@@ -125,15 +121,8 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *
 	}
 	writeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	if old != nil && !owned(writeCtx, b, *old) {
-		return Lease{}, errNotOwned
-	}
 	// Computed last, so that it is not outdated when it is copied.
-	at := time.Now()
-	if old != nil && at.Before(old.end) {
-		at = old.end // the timer was slightly early; never repeat the old code
-	}
-	code, end, e := pickCode(a, secret, at, c.NextEarly)
+	code, end, e := pickCode(a, secret, time.Now(), c.NextEarly)
 	if e != nil {
 		return Lease{}, e
 	}
@@ -148,18 +137,11 @@ func copyAccount(ctx context.Context, s Store, b clipBackend, name string, old *
 	}
 	l := Lease{code: code, token: token, until: until, end: end, replaced: changed}
 	l.period = time.Duration(a.Period) * time.Second
-	l.refresh = c.Refresh && shouldRefresh(now, l)
 	return l, nil
 }
 
-// shouldRefresh reports whether a code copied at now expires too soon to be
-// useful. A shorter clipboard timeout still wins: then the code is just cleared.
-func shouldRefresh(now time.Time, l Lease) bool {
-	return l.end.Sub(now) < expiringSoon && !l.until.Before(l.end)
-}
-
-// expiringSoon is the validity below which a copied code gets a warning sound
-// and, if enabled, is replaced by a new code when it expires.
+// expiringSoon is the validity below which a copied code gets a warning
+// sound and a red circle in the menu.
 const expiringSoon = 4 * time.Second
 
 // copiedSound returns the sound for a code copied at now. It depends on when the
@@ -186,33 +168,18 @@ func copyCLI(ctx context.Context, s Store, name string) error {
 		return fmt.Errorf("clipboard unavailable in this session: %w", e)
 	}
 	b := systemClip{}
-	l, e := copyAccount(ctx, s, b, name, nil)
+	l, e := copyAccount(ctx, s, b, name)
 	if e != nil {
 		return e
 	}
 	fmt.Println("TOTP copied to clipboard.")
-	for {
-		t := time.NewTimer(time.Until(l.until))
-		select {
-		case <-l.replaced:
-			t.Stop()
-			return nil
-		case <-ctx.Done():
-			t.Stop()
-			return finishLease(s, b, l)
-		case <-t.C:
-		}
-		if !l.refresh {
-			return finishLease(s, b, l)
-		}
-		next, e := copyAccount(ctx, s, b, name, &l)
-		if errors.Is(e, errNotOwned) {
-			return nil
-		}
-		if e != nil {
-			return errors.Join(e, finishLease(s, b, l))
-		}
-		l = next
-		fmt.Println("That code expired; a new one was copied.")
+	t := time.NewTimer(time.Until(l.until))
+	defer t.Stop()
+	select {
+	case <-l.replaced:
+		return nil
+	case <-ctx.Done():
+	case <-t.C:
 	}
+	return finishLease(s, b, l)
 }

@@ -79,7 +79,7 @@ private X server. It does not check real desktop tray or keyring integration.
    survive. Repeat by separately copying exactly the same digits: the
    ownership marker should prevent clearing it.
 6. Trigger about one second before expiration; the app should copy the current
-   code and, with **Replace expiring code** on, the next one when it expires. Trigger another account while a prior code is
+   code or, with **Use next code in last 2 seconds** on, the next one. Trigger another account while a prior code is
    present; the new code should not be cleared by the old timer.
 7. Test tray quit and Ctrl+C, shortcut conflict, locked vault, and missing
    graphical session. Inspect errors without exposing secrets.

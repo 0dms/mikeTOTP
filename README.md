@@ -380,17 +380,11 @@ means half of its period is left. On Linux, sounds need the
 freedesktop sound theme and `pw-play` or `paplay`; the popup is a desktop
 notification.
 
-The menu item **Replace expiring code** (off by default) helps when a copied code
-has less than four seconds left: once it expires, mikeTOTP copies a new code for
-the same account. It does so only if the old code is still on the clipboard, and
-not if the clearing timeout ends first. `mikeTOTP copy` follows the same setting
-(`refresh_expiring` in `config.json`).
-
 The menu item **Use next code in last 2 seconds** (off by default) copies the next
 code right away if two seconds or less are left. Most servers accept a slightly
 early code; if one rejects it, paste again a moment later. `mikeTOTP copy` follows
 this setting too (`next_code_early` in `config.json`). The former
-`min_remaining_seconds` setting is ignored.
+`min_remaining_seconds` and `refresh_expiring` settings are ignored.
 
 A fresh random ownership marker is copied alongside the code. The app clears
 only if the clipboard change signal has not fired **and** both the marker and
