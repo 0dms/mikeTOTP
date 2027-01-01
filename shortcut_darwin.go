@@ -28,7 +28,6 @@ import "C"
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -79,7 +78,7 @@ func findSystemConflict(shortcut string, used []systemShortcut) error {
 	}
 	for _, u := range used {
 		if u.key == key && u.mods&known == mods {
-			return fmt.Errorf("%s is already used by macOS; choose another, or change it in System Settings > Keyboard > Keyboard Shortcuts", shortcut)
+			return userErrorf("%s is already used by macOS; choose another, or change it in System Settings > Keyboard > Keyboard Shortcuts", shortcut)
 		}
 	}
 	return nil

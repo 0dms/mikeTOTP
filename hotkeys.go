@@ -10,7 +10,7 @@ import (
 var functionKeys = []string{"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"}
 
 func normalizeHotkey(s string) (string, error) {
-	if strings.TrimSpace(s) == "" || strings.EqualFold(strings.TrimSpace(s), "none") {
+	if strings.TrimSpace(s) == "" || strings.EqualFold(strings.TrimSpace(s), "none") || strings.EqualFold(strings.TrimSpace(s), "aucun") {
 		return "", nil
 	}
 	parts := strings.Split(strings.ToUpper(s), "+")
@@ -27,6 +27,8 @@ func normalizeHotkey(s string) (string, error) {
 			p = "CTRL"
 		case "OPTION":
 			p = "ALT"
+		case "MAJ":
+			p = "SHIFT"
 		case "CMD", "COMMAND", "WIN", "META":
 			p = "SUPER"
 		case "GLOBE":

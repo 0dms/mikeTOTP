@@ -33,10 +33,10 @@ func (l *statusLine) replaceHint(accounts bool) {
 	text := l.text
 	l.mu.Unlock()
 	switch {
-	case !accounts && text == menuHint:
+	case !accounts && text == tr(menuHint):
 		l.SetTitle("mikeTOTP")
 	case accounts && text == "mikeTOTP":
-		l.SetTitle(menuHint)
+		l.SetTitle(tr(menuHint))
 	}
 }
 

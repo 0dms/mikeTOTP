@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 )
@@ -59,7 +58,7 @@ func (c Config) checkNew(a Account) error {
 			return errors.New("account already exists")
 		}
 		if a.Hotkey != "" && other.Hotkey == a.Hotkey {
-			return errors.New(a.Hotkey + " is already used by account " + other.Name)
+			return userErrorf("%s is already used by account %s", a.Hotkey, other.Name)
 		}
 	}
 	return nil
@@ -98,7 +97,7 @@ func (s Store) setShortcut(id, shortcut string) (string, error) {
 	return k, s.change(id, func(c *Config, i int) error {
 		for j, other := range c.Accounts {
 			if j != i && k != "" && other.Hotkey == k {
-				return errors.New(k + " is already used by account " + other.Name)
+				return userErrorf("%s is already used by account %s", k, other.Name)
 			}
 		}
 		c.Accounts[i].Hotkey = k
@@ -143,7 +142,7 @@ func (s Store) replaceSecret(id, raw string) error {
 		return e
 	}
 	if e = removeSecret(id); e != nil {
-		return fmt.Errorf("the new key works, but the old one is still in the credential vault: %w", e)
+		return userErrorf("the new key works, but the old one is still in the credential vault: %w", e)
 	}
 	return nil
 }

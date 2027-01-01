@@ -127,9 +127,9 @@ func runForm(d dialogSpec, cancel string, in accountForm, problem string) (out a
 			})
 			y += 20
 		}
-		row(fieldName, idName, "Name", 0)
-		row(fieldSecret, idSecret, "Secret", esPassword)
-		row(fieldShortcut, idShortcut, "Shortcut", 0)
+		row(fieldName, idName, tr("Name"), 0)
+		row(fieldSecret, idSecret, tr("Secret"), esPassword)
+		row(fieldShortcut, idShortcut, tr("Shortcut"), 0)
 		var okStyle, cancelStyle uint32 = bsDefault, 0
 		if d.fields == 0 {
 			okStyle, cancelStyle = 0, bsDefault
@@ -164,8 +164,8 @@ func runForm(d dialogSpec, cancel string, in accountForm, problem string) (out a
 			value, hint string
 		}{
 			{idName, in.name, "github"},
-			{idSecret, in.secret, "Secret key or otpauth:// link"},
-			{idShortcut, in.shortcut, "Click, then press the keys"},
+			{idSecret, in.secret, tr("Secret key or otpauth:// link")},
+			{idShortcut, in.shortcut, tr("Click, then press the keys")},
 		} {
 			h := dialogItem(hwnd, x.id)
 			if h == 0 {
@@ -207,16 +207,17 @@ func runForm(d dialogSpec, cancel string, in accountForm, problem string) (out a
 }
 
 func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool) {
-	return runForm(d, "Cancel", f, problem)
+	return runForm(d, tr("Cancel"), f, problem)
 }
 
 func confirmDelete(title, info string) bool {
-	_, ok := runForm(dialogSpec{title: title, info: info, button: "Delete"}, "Cancel", accountForm{}, "")
+	_, ok := runForm(dialogSpec{title: title, info: info, button: tr("Delete")}, tr("Cancel"), accountForm{}, "")
 	return ok
 }
 
-func confirmUpdate(title, info string) bool {
-	_, ok := runForm(dialogSpec{title: title, info: info, button: "Install"}, "Later", accountForm{}, "")
+// askChoice asks a question; cancel is the default.
+func askChoice(title, info, button, cancel string) bool {
+	_, ok := runForm(dialogSpec{title: title, info: info, button: button}, cancel, accountForm{}, "")
 	return ok
 }
 
@@ -256,8 +257,8 @@ func showAbout() {
 	// Not waited for: the message box may stay open while the app quits.
 	onUIThread(func() {
 		defer aboutOpen.Store(false)
-		text, _ := windows.UTF16PtrFromString("MikeTOTP " + versionString() + "\n" + aboutText + "\n\n" + strings.TrimPrefix(projectURL, "https://"))
-		title, _ := windows.UTF16PtrFromString("About MikeTOTP")
+		text, _ := windows.UTF16PtrFromString("MikeTOTP " + versionString() + "\n" + tr(aboutText) + "\n\n" + strings.TrimPrefix(projectURL, "https://"))
+		title, _ := windows.UTF16PtrFromString(tr("About MikeTOTP"))
 		_, _ = windows.MessageBox(0, text, title, windows.MB_ICONINFORMATION|windows.MB_TOPMOST|windows.MB_SETFOREGROUND)
 	})
 }

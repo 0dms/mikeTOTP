@@ -201,3 +201,16 @@ func TestCountdownPopup(t *testing.T) {
 		t.Errorf("right %06x left %06x center %06x", right, left, center)
 	}
 }
+
+func TestCaptureScreens(t *testing.T) {
+	if n := unsafe.Sizeof(openFileName{}); n != 152 {
+		t.Fatalf("OPENFILENAMEW has %d bytes, want 152", n)
+	}
+	images, e := captureScreens(t.Context())
+	if e != nil {
+		t.Skip("no screen here:", e)
+	}
+	if r := images[0].Rect; r.Dx() < 100 || r.Dy() < 100 {
+		t.Fatalf("picture of %v", r)
+	}
+}

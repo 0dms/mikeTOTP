@@ -37,6 +37,7 @@ func TestAccountWindow(t *testing.T) {
 		{all, accountForm{}, "", "a|otpauth://totp/x|y?secret=b|", accountForm{"a", "otpauth://totp/x|y?secret=b", ""}},
 		{all, accountForm{}, "", "||", accountForm{}},
 		{all, before, "Wrong shortcut", "||F5", accountForm{"github", "TOPSECRET", "F5"}},
+		{dialogSpec{"Add", "Info", "Add", fieldName | fieldShortcut}, accountForm{name: "github"}, "", "|F5", accountForm{name: "github", shortcut: "F5"}},
 		{secretOnly, accountForm{}, "", "x|y", accountForm{secret: "x|y"}},
 		{dialogSpec{"Change", "Info", "Save", fieldShortcut}, accountForm{shortcut: "F5"}, "", "", accountForm{}},
 	} {
@@ -56,14 +57,14 @@ func TestAccountWindow(t *testing.T) {
 	if confirmDelete("Delete?", "Info") {
 		t.Error("cancel confirmed")
 	}
-	if confirmUpdate("New version", "Info") {
+	if askChoice("New version", "Info", "Install", "Later") {
 		t.Error("later installs")
 	}
 	args := fakeZenity(t, "", "0")
 	if !confirmDelete("Delete?", "Info") || !strings.Contains(args(), "--ok-label=Delete\n--cancel-label=Cancel\n") {
 		t.Errorf("not confirmed: %q", args())
 	}
-	if !confirmUpdate("New version", "Info") || !strings.Contains(args(), "--ok-label=Install\n--cancel-label=Later\n") {
+	if !askChoice("New version", "Info", "Install", "Later") || !strings.Contains(args(), "--ok-label=Install\n--cancel-label=Later\n") {
 		t.Errorf("not installed: %q", args())
 	}
 }

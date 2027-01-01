@@ -238,12 +238,30 @@ Click an account to copy its code. The circle next to each account shows how lon
 its current code stays valid; it turns red below four seconds. After copying, the
 account shows how many seconds the code remains on the clipboard.
 
+## Language
+
+The menu, windows and popups are in French if that is your computer's language,
+and in English otherwise. Commands are in English. To choose the language of
+mikeTOTP only, on macOS, use **System Settings → General → Language & Region →
+Applications**.
+
 ## Managing accounts from the menu
 
 Choose **Add account…** in the menu, then enter a name, the Base32 secret or
 `otpauth://` link, and optionally a shortcut. The secret is hidden and goes to
 the system credential store. Use `mikeTOTP add` for a non-default algorithm, digits or period
 when you do not have a link.
+
+**Scan QR code…** finds the code that a website shows, on any of your screens, and
+only asks for a name and shortcut. Show the whole code first. If it is not found,
+you can open a saved image (PNG, JPEG or GIF). The picture of the screen is read on
+your computer and never sent or kept.
+
+- macOS asks for Screen Recording permission the first time; then reopen
+  mikeTOTP. It may ask again after an update, as the app is only ad-hoc signed.
+- On Wayland, the desktop may ask you to confirm. It hands over a file, which
+  mikeTOTP deletes right away.
+- An enrollment QR code contains the secret key: delete saved images of it.
 
 **Manage accounts** lets you change an account's shortcut, replace its secret
 key, or delete it. In a shortcut field, press the keys you want or type them;
@@ -442,6 +460,8 @@ is ad-hoc signed, and Windows binaries are unsigned.
 - `hotkeys.go`, `hotkey_*.go`, `shortcut_*.go`, `modifiers_*.go`: portable shortcut parsing and OS backends
 - `clipboard.go`: sensitive clipboard data and ownership-aware expiry
 - `tray.go`: platform tray and account menu, generated lock icon
+- `qr.go`, `capture_*.go`: QR codes on the screen or in images
+- `language*.go`: French translations and the system's language
 - `main.go`: CLI, secret input and configuration commands
 - `VERSION`, `version.go`: release number, built into the binaries
 - `*_test.go`: unit tests and optional Linux X11 integration test
@@ -459,7 +479,7 @@ is ad-hoc signed, and Windows binaries are unsigned.
 
 Dependencies: fyne.io/systray, golang.design/x/clipboard, golang.design/x/hotkey
 (macOS/Windows), github.com/jezek/xgb (Linux X11), github.com/zalando/go-keyring,
-github.com/gofrs/flock and golang.org/x/term. See their upstream licenses.
+github.com/gofrs/flock, github.com/makiuchi-d/gozxing (QR codes) and golang.org/x/term. See their upstream licenses.
 `third_party/systray` is a patched copy of fyne.io/systray v1.12.2 (Apache-2.0);
 see its `PATCHES.md`.
 `third_party/hotkey` is a patched copy of golang.design/x/hotkey v0.6.1 (MIT)

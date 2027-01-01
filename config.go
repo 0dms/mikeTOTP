@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -96,7 +95,7 @@ func (c Config) validate() error {
 				return e
 			}
 			if keys[k] {
-				return fmt.Errorf("duplicate shortcut: %s", k)
+				return userErrorf("duplicate shortcut: %s", k)
 			}
 			keys[k] = true
 		}

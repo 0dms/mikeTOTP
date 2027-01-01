@@ -1,6 +1,17 @@
 #import <Cocoa/Cocoa.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <stdlib.h>
 #include <string.h>
+
+// Texts in the chosen language, in the order of setLabels in dialog_darwin.go
+enum { labelCancel, labelName, labelSecret, labelShortcut, hintSecret, hintShortcut, labelGitHub, labelCount };
+static NSString *labels[labelCount];
+
+void setLabels(char **texts) {
+	for (int i = 0; i < labelCount; i++) {
+		labels[i] = [[NSString alloc] initWithUTF8String:texts[i]];
+	}
+}
 
 static BOOL dialogOpen;            // main thread only
 static NSTextField *shortcutField; // main thread only; nil without a dialog
@@ -126,22 +137,22 @@ int askAccount(const char *title, const char *info, const char *button,
 			alert.informativeText = @(*error ? error : info);
 			alert.alertStyle = *error ? NSAlertStyleWarning : NSAlertStyleInformational;
 			[alert addButtonWithTitle:@(button)];
-			[alert addButtonWithTitle:@"Cancel"].keyEquivalent = @"\033";
+			[alert addButtonWithTitle:labels[labelCancel]].keyEquivalent = @"\033";
 			NSView *view = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 0)] autorelease];
 			NSTextField *n = nil, *s = nil, *k = nil;
 			CGFloat y = 2;
 			if (fields & 4) {
-				k = addRow(view, @"Shortcut", [[[NSTextField alloc] init] autorelease],
-				           @(*shortcut), @"Click, then press the keys", y);
+				k = addRow(view, labels[labelShortcut], [[[NSTextField alloc] init] autorelease],
+				           @(*shortcut), labels[hintShortcut], y);
 				y += 32;
 			}
 			if (fields & 2) {
-				s = addRow(view, @"Secret", [[[NSSecureTextField alloc] init] autorelease],
-				           @(*secret), @"Secret key or otpauth:// link", y);
+				s = addRow(view, labels[labelSecret], [[[NSSecureTextField alloc] init] autorelease],
+				           @(*secret), labels[hintSecret], y);
 				y += 32;
 			}
 			if (fields & 1) {
-				n = addRow(view, @"Name", [[[NSTextField alloc] init] autorelease],
+				n = addRow(view, labels[labelName], [[[NSTextField alloc] init] autorelease],
 				           @(*name), @"github", y);
 				y += 32;
 			}
@@ -229,7 +240,7 @@ void showAbout(const char *version, const char *build, const char *info, const c
 			NSMutableDictionary *linked = [[style mutableCopy] autorelease];
 			linked[NSLinkAttributeName] = [NSURL URLWithString:l];
 			[credits appendAttributedString:[[[NSAttributedString alloc]
-				initWithString:@"View on GitHub" attributes:linked] autorelease]];
+				initWithString:labels[labelGitHub] attributes:linked] autorelease]];
 			NSArray *before = NSApp.windows;
 			[NSApp activateIgnoringOtherApps:YES];
 			[NSApp orderFrontStandardAboutPanelWithOptions:@{
@@ -258,4 +269,30 @@ void closeDialog(void) {
 			[NSApp abortModal];
 		}
 	});
+}
+
+// pickImage returns the path of the chosen image, which the caller frees, or
+// NULL if the user cancelled.
+char *pickImage(const char *title, const char *button) {
+	__block char *result = NULL;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	runMain(^{
+		@autoreleasepool {
+			NSOpenPanel *panel = [NSOpenPanel openPanel];
+			panel.message = @(title);
+			panel.prompt = @(button);
+			panel.allowedContentTypes = @[ UTTypePNG, UTTypeJPEG, UTTypeGIF ];
+			panel.level = NSFloatingWindowLevel;
+			[NSApp activateIgnoringOtherApps:YES];
+			dialogOpen = YES;
+			if ([panel runModal] == NSModalResponseOK && panel.URL != nil) {
+				result = strdup(panel.URL.fileSystemRepresentation);
+			}
+			dialogOpen = NO;
+		}
+		dispatch_semaphore_signal(done);
+	});
+	dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+	dispatch_release(done);
+	return result;
 }

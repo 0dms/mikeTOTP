@@ -71,7 +71,7 @@ func fetch(ctx context.Context, url string, limit int64) ([]byte, *http.Response
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, nil, fmt.Errorf("GitHub answered %s", res.Status)
+		return nil, nil, userErrorf("GitHub answered %s", res.Status)
 	}
 	data, e := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if e != nil {
@@ -179,7 +179,7 @@ func installUpdate(ctx context.Context, s Store, i installation, version string)
 	// Same folder as the target, so that the final step is only a rename.
 	staging, e := os.MkdirTemp(i.dir, stagingPrefix)
 	if e != nil {
-		return fmt.Errorf("cannot write to %s", i.dir)
+		return userErrorf("cannot write to %s", i.dir)
 	}
 	// Windows cannot delete the running program; cleanUpdates does it later.
 	defer os.RemoveAll(staging)
@@ -192,7 +192,7 @@ func installUpdate(ctx context.Context, s Store, i installation, version string)
 	}
 	want := checksum(string(sums), name+".zip")
 	if want == "" {
-		return fmt.Errorf("%s has no download for this system", version)
+		return userErrorf("%s has no download for this system", version)
 	}
 	data, _, e := fetch(ctx, files+name+".zip", maxDownload)
 	if e != nil {
@@ -318,7 +318,7 @@ func (i installation) swap(fresh, staging string) (e error) {
 		if e == nil {
 			return
 		}
-		e = fmt.Errorf("could not replace the old version: %w", e)
+		e = userErrorf("could not replace the old version: %w", e)
 		for n := len(done) - 1; n >= 0; n-- {
 			if re := os.Rename(done[n].to, done[n].from); re != nil {
 				e = errors.Join(e, re)

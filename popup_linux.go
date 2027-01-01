@@ -53,7 +53,7 @@ func displayPopup(title string, steps []popupStep) {
 				hints := map[string]dbus.Variant{"transient": dbus.MakeVariant(true), "suppress-sound": dbus.MakeVariant(true)}
 				line := s.text
 				if s.seconds >= 0 {
-					line = fmt.Sprintf("%s · valid for %d s", s.text, s.seconds)
+					line = tr("%s · valid for %d s", s.text, s.seconds)
 					hints["image-data"] = dbus.MakeVariant(notificationImage(s))
 				}
 				return o.Call("org.freedesktop.Notifications.Notify", 0, "mikeTOTP", notification.id, "miketotp",

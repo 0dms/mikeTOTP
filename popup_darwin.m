@@ -84,10 +84,18 @@ static void createPanel(void) {
 	[back addSubview:circle];
 }
 
-static void layoutPanel(void) {
+// layoutPanel makes room for the widest line, as the panel keeps its size.
+static void layoutPanel(NSArray<NSString *> *lines) {
 	[titleLabel sizeToFit];
-	[detailLabel sizeToFit];
-	NSSize t = titleLabel.frame.size, d = detailLabel.frame.size;
+	NSSize t = titleLabel.frame.size, d = NSZeroSize;
+	NSString *shown = detailLabel.stringValue;
+	for (NSString *line in lines) {
+		detailLabel.stringValue = [line componentsSeparatedByString:@"\t"][2];
+		[detailLabel sizeToFit];
+		d.width = MAX(d.width, detailLabel.frame.size.width);
+		d.height = MAX(d.height, detailLabel.frame.size.height);
+	}
+	detailLabel.stringValue = shown;
 	CGFloat w = MIN(MAX(t.width, d.width), 480), h = t.height + 2 + d.height;
 	CGFloat x = 16, y = 12;
 	if (!circle.hidden) {
@@ -125,7 +133,7 @@ static void showLine(NSArray<NSString *> *lines, NSUInteger i, NSUInteger gen) {
 	circle.needsDisplay = YES;
 	detailLabel.stringValue = parts[2];
 	if (i == 0) {
-		layoutPanel();
+		layoutPanel(lines);
 		[panel orderFrontRegardless];
 	}
 	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),

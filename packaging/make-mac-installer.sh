@@ -71,7 +71,7 @@ The app is in the Applications folder of your home folder.</p>
 HTML
 page fr.lproj/conclusion.html <<'HTML'
 <p><b>mikeTOTP est installé et ouvert.</b></p>
-<p>Cliquez sur le cadenas dans la barre des menus, puis choisissez <b>Add account…</b> pour ajouter un compte.
+<p>Cliquez sur le cadenas dans la barre des menus, puis choisissez <b>Ajouter un compte…</b>.
 L’app se trouve dans le dossier Applications de votre dossier personnel.</p>
 HTML
 productbuild --distribution "$tmp/distribution.xml" --resources "$tmp/resources" --package-path "$tmp" "$tmp/mikeTOTP.pkg"

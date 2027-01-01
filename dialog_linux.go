@@ -50,39 +50,44 @@ func plainText(s string) string {
 func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool) {
 	text := d.info
 	if f.shortcut != "" {
-		text += "\n\nCurrent shortcut: " + f.shortcut
+		text += "\n\n" + tr("Current shortcut: %s", f.shortcut)
+	}
+	if f.name != "" && problem == "" {
+		text += "\n\n" + tr("Suggested name: %s. Leave the name empty to use it.", f.name)
 	}
 	if problem != "" {
 		text = problem
 		if f != (accountForm{}) {
-			text += "\n\nFields left empty keep what you entered before."
+			text += "\n\n" + tr("Fields left empty keep what you entered before.")
 			if d.fields&fieldShortcut != 0 {
-				text += " Enter none for no shortcut."
+				text += " " + tr("Enter none for no shortcut.")
 			}
 		}
 	}
-	args := []string{"--forms", "--title=" + plainText(d.title), "--text=" + plainText(text), "--ok-label=" + d.button, "--cancel-label=Cancel", "--separator=|"}
+	args := []string{"--forms", "--title=" + plainText(d.title), "--text=" + plainText(text), "--ok-label=" + d.button, "--cancel-label=" + tr("Cancel"), "--separator=|"}
 	if d.fields&fieldName != 0 {
-		args = append(args, "--add-entry=Name")
+		args = append(args, "--add-entry="+tr("Name"))
 	}
 	if d.fields&fieldSecret != 0 {
-		args = append(args, "--add-password=Secret key or otpauth:// link")
+		args = append(args, "--add-password="+tr("Secret key or otpauth:// link"))
 	}
 	if d.fields&fieldShortcut != 0 {
-		args = append(args, "--add-entry=Shortcut")
+		args = append(args, "--add-entry="+tr("Shortcut"))
 	}
 	out, ok := runZenity(args...)
 	if !ok {
 		return accountForm{}, false
 	}
 	got := splitForm(out, d.fields)
+	if got.name == "" {
+		got.name = f.name
+	}
 	if problem != "" {
 		keep := func(now *string, before string) {
 			if *now == "" {
 				*now = before
 			}
 		}
-		keep(&got.name, f.name)
 		keep(&got.secret, f.secret)
 		keep(&got.shortcut, f.shortcut)
 	}
@@ -107,14 +112,16 @@ func splitForm(out string, fields int) (f accountForm) {
 }
 
 func confirmDelete(title, info string) bool {
-	return confirmAction(title, info, "Delete", "Cancel")
+	return askChoice(title, info, tr("Delete"), tr("Cancel"))
 }
 
-func confirmUpdate(title, info string) bool {
-	return confirmAction(title, info, "Install", "Later")
+// pickImage returns the image file the user chooses, if any.
+func pickImage() (string, bool) {
+	return runZenity("--file-selection", "--title="+tr("Choose an image of the QR code"), "--file-filter=*.png *.PNG *.jpg *.JPG *.jpeg *.JPEG *.gif *.GIF")
 }
 
-func confirmAction(title, info, button, cancel string) bool {
+// askChoice asks a question; cancel is the default.
+func askChoice(title, info, button, cancel string) bool {
 	_, ok := runZenity("--question", "--no-markup", "--default-cancel", "--title="+title, "--text="+title+"\n\n"+info, "--ok-label="+button, "--cancel-label="+cancel)
 	return ok
 }
@@ -130,6 +137,6 @@ func showAbout() {
 	}
 	go func() { // must not hold up quitting
 		defer aboutOpen.Store(false)
-		runZenity("--info", "--no-markup", "--title=About MikeTOTP", "--text=MikeTOTP "+versionString()+"\n"+aboutText+"\n\n"+projectURL)
+		runZenity("--info", "--no-markup", "--title="+tr("About MikeTOTP"), "--text=MikeTOTP "+versionString()+"\n"+tr(aboutText)+"\n\n"+projectURL)
 	}()
 }

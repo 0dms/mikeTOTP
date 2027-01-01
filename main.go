@@ -193,7 +193,7 @@ func edit(s Store, f func(*Config) error) error {
 		return e
 	}
 	if e = s.write(c); e != nil {
-		return fmt.Errorf("could not save account metadata: %w", e)
+		return userErrorf("could not save account metadata: %w", e)
 	}
 	fmt.Println("Configuration saved. A running tray updates by itself.")
 	return nil

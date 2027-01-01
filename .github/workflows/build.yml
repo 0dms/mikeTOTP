@@ -68,7 +68,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth
-          MIKETOTP_TEST_X11=1 XDG_SESSION_TYPE=x11 xvfb-run -a go test -run TestX11Integration -count=1 -v .
+          MIKETOTP_TEST_X11=1 XDG_SESSION_TYPE=x11 xvfb-run -a go test -run 'X11Integration' -count=1 -v .
       - name: Build and package
         run: |
           mkdir -p dist

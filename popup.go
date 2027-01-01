@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"time"
 )
 
@@ -38,9 +37,9 @@ func countdownSteps(now time.Time, l Lease) []popupStep {
 			steps[i].fraction = float64(valid) / float64(l.period)
 		}
 		if paste := roundSeconds(min(l.until.Sub(at), l.period)); paste > 0 {
-			steps[i].text = fmt.Sprintf("Paste within %d s", paste)
+			steps[i].text = tr("Paste within %d s", paste)
 		} else {
-			steps[i].text = "No longer on the clipboard"
+			steps[i].text = tr("No longer on the clipboard")
 		}
 	}
 	return steps

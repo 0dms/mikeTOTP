@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -102,6 +101,9 @@ func shortcutLabel(shortcut, goos string) string {
 		if p == "SUPER" && goos == "windows" {
 			p = "WIN"
 		}
+		if p == "SHIFT" && language == "fr" {
+			p = "MAJ"
+		}
 		parts[i] = p[:1] + strings.ToLower(p[1:]) + "+"
 	}
 	return strings.Join(parts, "")
@@ -173,7 +175,7 @@ func (a *accountRows) refresh(now time.Time) {
 	for _, r := range a.rows {
 		note := ""
 		if left := a.until.Sub(now); r.name == a.copied && left > 0 {
-			note = fmt.Sprintf("Copied · %d s", roundSeconds(min(left, r.period)))
+			note = tr("Copied · %d s", roundSeconds(min(left, r.period)))
 		}
 		if note != r.shownNote {
 			r.shownNote = note

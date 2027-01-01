@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
 <key>CFBundleName</key><string>mikeTOTP</string>
 <key>CFBundleDisplayName</key><string>mikeTOTP</string>
 <key>CFBundleExecutable</key><string>mikeTOTP</string>
 <key>CFBundleIconFile</key><string>mikeTOTP</string>
 <key>CFBundleIdentifier</key><string>ca.miketotp.desktop</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.8.6</string>
-<key>CFBundleVersion</key><string>0.8.6</string>
+<key>CFBundleShortVersionString</key><string>0.9.0</string>
+<key>CFBundleVersion</key><string>0.9.0</string>
 <key>LSUIElement</key><true/>
 </dict></plist>

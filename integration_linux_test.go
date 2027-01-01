@@ -104,3 +104,13 @@ func TestX11Integration(t *testing.T) {
 		t.Fatal("registered hotkey did not fire")
 	}
 }
+
+func TestCaptureX11Integration(t *testing.T) {
+	if os.Getenv("MIKETOTP_TEST_X11") != "1" {
+		t.Skip("needs a private X server")
+	}
+	images, e := captureScreens(t.Context())
+	if e != nil || len(images) != 1 || images[0].Rect.Dx() < 100 {
+		t.Fatalf("%d pictures, %v", len(images), e)
+	}
+}

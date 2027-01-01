@@ -72,6 +72,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	if e = clipboard.Init(); e != nil {
 		return fmt.Errorf("clipboard initialization failed: %w", e)
 	}
+	language = systemLanguage()
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	request := make(chan string, 1)
@@ -96,7 +97,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		}
 	}
 	reloadDone := make(chan struct{})
-	status := &statusLine{text: menuHint}
+	status := &statusLine{text: tr(menuHint)}
 	rows := &accountRows{always: runtime.GOOS == "windows"} // which does not report opening
 	quit := make(chan struct{}, 1)
 	shortcuts := newShortcutSet(registerShortcut, enqueue)
@@ -132,84 +133,121 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			if e == nil {
 				return
 			}
-			problem = e.Error()
+			problem = trError(e)
 		}
 	}
 	shortcutDetail := func(k string) string {
 		if k == "" {
-			return "No shortcut; use the menu"
+			return tr("No shortcut; use the menu")
 		}
-		return "Shortcut: " + k
+		return tr("Shortcut: %s", k)
 	}
 	addAccount := func() {
-		ask(dialogSpec{"Add account", "Paste the secret key or the otpauth:// link from the website. It is stored in " + vaultName + ". " + shortcutHelp, "Add", fieldName | fieldSecret | fieldShortcut},
+		ask(dialogSpec{tr("Add account"), tr("Paste the secret key or the otpauth:// link from the website. It is stored in %s. %s", tr(vaultName), tr(shortcutHelp)), tr("Add"), fieldName | fieldSecret | fieldShortcut},
 			accountForm{}, func(f accountForm) error {
 				a, e := s.addFromForm(f)
 				if e == nil {
-					confirm(a.Name+" added", shortcutDetail(a.Hotkey))
+					confirm(tr("%s added", a.Name), shortcutDetail(a.Hotkey))
+				}
+				return e
+			})
+	}
+	// scanQR adds the account whose QR code is on the screen or in an image.
+	scanQR := func() {
+		time.Sleep(400 * time.Millisecond) // the menu may still cover the code
+		images, e := captureScreens(ctx)
+		link := ""
+		if e == nil {
+			link, e = findAccountLink(images)
+		}
+		for e != nil {
+			if ctx.Err() != nil || !askChoice(tr("Scan QR code"), trError(e), tr("Open image…"), tr("Close")) {
+				return
+			}
+			path, ok := pickImage()
+			if !ok || ctx.Err() != nil {
+				return
+			}
+			var im *image.Gray
+			if im, e = readImage(path); e == nil {
+				link, e = findAccountLink([]*image.Gray{im})
+			}
+		}
+		issuer, account := linkLabel(link)
+		label := strings.Trim(issuer+" · "+account, " ·")
+		c, e := s.read()
+		if e != nil {
+			fmt.Fprintln(os.Stderr, "Could not read the accounts:", e)
+		}
+		ask(dialogSpec{tr("Add account"), tr("QR code found: %s. The secret key is stored in %s. %s", label, tr(vaultName), tr(shortcutHelp)), tr("Add"), fieldName | fieldShortcut},
+			accountForm{name: suggestName(link, c.Accounts)}, func(f accountForm) error {
+				f.secret = link
+				a, e := s.addFromForm(f)
+				if e == nil {
+					confirm(tr("%s added", a.Name), shortcutDetail(a.Hotkey))
 				}
 				return e
 			})
 	}
 	changeShortcut := func(a Account) {
-		ask(dialogSpec{"Change shortcut for " + a.Name, shortcutHelp, "Save", fieldShortcut},
+		ask(dialogSpec{tr("Change shortcut for %s", a.Name), tr(shortcutHelp), tr("Save"), fieldShortcut},
 			accountForm{shortcut: a.Hotkey}, func(f accountForm) error {
 				k, e := s.setShortcut(a.ID, f.shortcut)
 				if e == nil {
-					confirm(a.Name+" updated", shortcutDetail(k))
+					confirm(tr("%s updated", a.Name), shortcutDetail(k))
 				}
 				return e
 			})
 	}
 	replaceSecret := func(a Account) {
-		ask(dialogSpec{"Replace secret key for " + a.Name, "Codes from the current key stop being available here. The old key is removed from " + vaultName + " and cannot be recovered.", "Replace", fieldSecret},
+		ask(dialogSpec{tr("Replace secret key for %s", a.Name), tr("Codes from the current key stop being available here. The old key is removed from %s and cannot be recovered.", tr(vaultName)), tr("Replace"), fieldSecret},
 			accountForm{}, func(f accountForm) error {
 				e := s.replaceSecret(a.ID, f.secret)
 				if e == nil {
-					confirm(a.Name+" updated", "New secret key saved")
+					confirm(tr("%s updated", a.Name), tr("New secret key saved"))
 				}
 				return e
 			})
 	}
 	deleteAccount := func(a Account) {
-		if !confirmDelete("Delete "+a.Name+"?", "Its secret key is removed from "+vaultName+". This cannot be undone. Make sure you can still sign in to that account another way.") || ctx.Err() != nil {
+		if !confirmDelete(tr("Delete %s?", a.Name), tr("Its secret key is removed from %s. This cannot be undone. Make sure you can still sign in to that account another way.", tr(vaultName))) || ctx.Err() != nil {
 			return
 		}
 		if e := s.deleteAccount(a.ID); e != nil {
 			fmt.Fprintln(os.Stderr, "Could not delete account:", e)
-			confirm("Could not delete "+a.Name, e.Error())
+			confirm(tr("Could not delete %s", a.Name), trError(e))
 			return
 		}
-		confirm(a.Name+" deleted", "Its secret key was removed")
+		confirm(tr("%s deleted", a.Name), tr("Its secret key was removed"))
 	}
 
 	// The update item checks first, then offers to install what it found.
-	updateItem := &statusLine{text: "Check for updates…"}
+	updateItem := &statusLine{text: tr("Check for updates…")}
 	var updateBusy atomic.Bool
 	var updates sync.WaitGroup
 	var updated atomic.Pointer[installation] // set to restart after quitting
 	found := ""                              // guarded by updateBusy
 	showUpdateItem := func() {
 		if found != "" {
-			updateItem.SetTitle("Install " + found + " and restart")
+			updateItem.SetTitle(tr("Install %s and restart", found))
 		} else {
-			updateItem.SetTitle("Check for updates…")
+			updateItem.SetTitle(tr("Check for updates…"))
 		}
 	}
 	updateStep := func() error {
 		if found == "" {
-			updateItem.SetTitle("Checking for updates…")
+			updateItem.SetTitle(tr("Checking for updates…"))
 			v, e := latestVersion(ctx)
 			if e != nil {
 				return e
 			}
 			if !newerVersion(v, currentVersion()) {
-				confirm("mikeTOTP is up to date", "Version "+currentVersion())
-				status.SetTitle("Up to date: " + currentVersion())
+				confirm(tr("mikeTOTP is up to date"), tr("Version %s", currentVersion()))
+				status.SetTitle(tr("Up to date: %s", currentVersion()))
 				return nil
 			}
 			found = v
-			confirm("mikeTOTP "+v+" is available", "Install it from the menu")
+			confirm(tr("mikeTOTP %s is available", v), tr("Install it from the menu"))
 			return nil
 		}
 		exe, e := os.Executable()
@@ -220,7 +258,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		if e != nil {
 			return e
 		}
-		updateItem.SetTitle("Installing " + found + "…")
+		updateItem.SetTitle(tr("Installing %s…", found))
 		if e = installUpdate(ctx, s, i, found); e != nil {
 			return e
 		}
@@ -241,8 +279,8 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			}
 			if e != nil && ctx.Err() == nil {
 				fmt.Fprintln(os.Stderr, "Update failed:", e)
-				status.SetTitle("Update failed: " + e.Error())
-				confirm("Update failed", e.Error())
+				status.SetTitle(tr("Update failed: %s", trError(e)))
+				confirm(tr("Update failed"), trError(e))
 			}
 			showUpdateItem()
 			updateBusy.Store(false)
@@ -256,15 +294,15 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				fmt.Fprintln(os.Stderr, "Could not save the announced version:", e)
 			}
 		}
-		title := "mikeTOTP " + v + " is available"
+		title := tr("mikeTOTP %s is available", v)
 		exe, e := os.Executable()
 		if e == nil {
 			_, e = findInstallation(exe)
 		}
 		if e != nil || !dialogSupported {
-			detail := "Install it from the menu"
+			detail := tr("Install it from the menu")
 			if e != nil {
-				detail = e.Error() // such as an installed package
+				detail = trError(e) // such as an installed package
 			}
 			markShown()
 			confirm(title, detail)
@@ -272,7 +310,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 		}
 		openDialog(func() {
 			markShown()
-			if confirmUpdate(title, "You have "+currentVersion()+". Install "+v+" now? mikeTOTP will restart. You can also install it later from the menu.") {
+			if askChoice(title, tr("You have %s. Install %s now? mikeTOTP will restart. You can also install it later from the menu.", currentVersion(), v), tr("Install"), tr("Later")) {
 				update()
 			}
 		})
@@ -290,7 +328,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			if found != "" {
 				return nil
 			}
-			updateItem.SetTitle("Checking for updates…")
+			updateItem.SetTitle(tr("Checking for updates…"))
 			defer showUpdateItem()
 			v, e := latestVersion(ctx)
 			if e != nil {
@@ -312,14 +350,14 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 	// buildMenu creates the whole menu; its goroutines end with menuCtx.
 	buildMenu := func(menuCtx context.Context, c Config) {
 		if slices.ContainsFunc(c.Accounts, func(a Account) bool { return needsShortcutPermission(a.Hotkey) }) && !requestShortcutPermission() {
-			status.SetTitle("Fn shortcuts need Accessibility access — then restart")
+			status.SetTitle(tr("Fn shortcuts need Accessibility access — then restart"))
 		}
 		failed := shortcuts.update(ctx, c.Accounts)
-		status.attach(systray.AddMenuItem("", "Clipboard status"))
+		status.attach(systray.AddMenuItem("", tr("Clipboard status")))
 		systray.AddSeparator()
 		status.replaceHint(len(c.Accounts) > 0)
 		if len(c.Accounts) == 0 {
-			m := systray.AddMenuItem("No accounts yet", "")
+			m := systray.AddMenuItem(tr("No accounts yet"), "")
 			m.Disable()
 		}
 		var items []*accountRow
@@ -327,10 +365,10 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			name := a.Name
 			note := shortcutLabel(a.Hotkey, runtime.GOOS)
 			if failed[name] {
-				note = "shortcut unavailable"
+				note = tr("shortcut unavailable")
 			}
 			row := &accountRow{name: name, note: note, period: time.Duration(a.Period) * time.Second}
-			m := systray.AddMenuItem(row.title(""), "Copy the current authentication code")
+			m := systray.AddMenuItem(row.title(""), tr("Copy the current authentication code"))
 			row.item = m
 			items = append(items, row)
 			wg.Add(1)
@@ -363,14 +401,15 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			}()
 		}
 		if dialogSupported {
-			onClick(systray.AddMenuItem("Add account…", "Add an account and its shortcut"), func() { openDialog(addAccount) })
+			onClick(systray.AddMenuItem(tr("Add account…"), tr("Add an account and its shortcut")), func() { openDialog(addAccount) })
+			onClick(systray.AddMenuItem(tr("Scan QR code…"), tr("Adds the account whose QR code is on the screen")), func() { openDialog(scanQR) })
 			if len(c.Accounts) > 0 {
-				manage := systray.AddMenuItem("Manage accounts", "Change or delete accounts")
+				manage := systray.AddMenuItem(tr("Manage accounts"), tr("Change or delete accounts"))
 				for _, a := range c.Accounts {
 					m := manage.AddSubMenuItem(a.Name, "")
-					onClick(m.AddSubMenuItem("Change shortcut…", ""), func() { openDialog(func() { changeShortcut(a) }) })
-					onClick(m.AddSubMenuItem("Replace secret key…", ""), func() { openDialog(func() { replaceSecret(a) }) })
-					onClick(m.AddSubMenuItem("Delete…", ""), func() { openDialog(func() { deleteAccount(a) }) })
+					onClick(m.AddSubMenuItem(tr("Change shortcut…"), ""), func() { openDialog(func() { changeShortcut(a) }) })
+					onClick(m.AddSubMenuItem(tr("Replace secret key…"), ""), func() { openDialog(func() { replaceSecret(a) }) })
+					onClick(m.AddSubMenuItem(tr("Delete…"), ""), func() { openDialog(func() { deleteAccount(a) }) })
 				}
 			}
 			systray.AddSeparator()
@@ -388,9 +427,9 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					}
 					if e := set(!enabled()); e != nil {
 						if errors.Is(e, errLoginApproval) {
-							status.SetTitle("Allow mikeTOTP in Login Items settings")
+							status.SetTitle(tr("Allow mikeTOTP in Login Items settings"))
 						} else {
-							status.SetTitle("Could not change setting — see terminal")
+							status.SetTitle(tr("Could not change setting — see terminal"))
 						}
 						fmt.Fprintln(os.Stderr, "Could not change setting:", e)
 					}
@@ -416,38 +455,38 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			}
 		}
 		if soundSupported {
-			addToggle("Play sound when copied", "Plays different sounds if the code is about to expire or copying fails", sound.Load,
+			addToggle(tr("Play sound when copied"), tr("Plays different sounds if the code is about to expire or copying fails"), sound.Load,
 				saved(&sound, func(c *Config) *bool { return &c.Sound }, func() { playSound(soundCopied) }))
 		}
 		if popupSupported {
-			addToggle("Show popup when copied", "Shows the account and how long the code is valid", popup.Load,
+			addToggle(tr("Show popup when copied"), tr("Shows the account and how long the code is valid"), popup.Load,
 				saved(&popup, func(c *Config) *bool { return &c.Popup },
 					func() {
-						showPopup("Popup turned on", slices.Repeat([]string{"Appears when a code is copied"}, popupSeconds)...)
+						showPopup(tr("Popup turned on"), slices.Repeat([]string{tr("Appears when a code is copied")}, popupSeconds)...)
 					}))
 		}
-		addToggle("Replace expiring code", "If a copied code has less than four seconds left, copies a new one when it expires", refresh.Load,
+		addToggle(tr("Replace expiring code"), tr("If a copied code has less than four seconds left, copies a new one when it expires"), refresh.Load,
 			saved(&refresh, func(c *Config) *bool { return &c.Refresh }, func() {}))
-		addToggle("Use next code in last 2 seconds", "If two seconds or less are left, copies the next code instead of the current one", early.Load,
+		addToggle(tr("Use next code in last 2 seconds"), tr("If two seconds or less are left, copies the next code instead of the current one"), early.Load,
 			saved(&early, func(c *Config) *bool { return &c.NextEarly }, func() {}))
 		if loginSupported() {
-			addToggle("Start at login", "Opens mikeTOTP when you log in", loginEnabled, setLogin)
+			addToggle(tr("Start at login"), tr("Opens mikeTOTP when you log in"), loginEnabled, setLogin)
 		}
-		addToggle("Check for updates at start", "Looks for a new release on GitHub when mikeTOTP opens; asks before installing", checkUpdates.Load,
+		addToggle(tr("Check for updates at start"), tr("Looks for a new release on GitHub when mikeTOTP opens; asks before installing"), checkUpdates.Load,
 			saved(&checkUpdates, func(c *Config) *bool { return &c.CheckUpdates }, func() {}))
-		u := systray.AddMenuItem("", "Looks for a new release on GitHub")
+		u := systray.AddMenuItem("", tr("Looks for a new release on GitHub"))
 		updateItem.attach(u)
 		u.Enable()
 		onClick(u, update)
-		about := systray.AddMenuItem("About MikeTOTP", "Version and project page")
+		about := systray.AddMenuItem(tr("About MikeTOTP"), tr("Version and project page"))
 		if dialogSupported {
 			onClick(about, showAbout)
 		} else {
-			for _, line := range []string{"MikeTOTP " + versionString(), aboutText, strings.TrimPrefix(projectURL, "https://")} {
+			for _, line := range []string{"MikeTOTP " + versionString(), tr(aboutText), strings.TrimPrefix(projectURL, "https://")} {
 				about.AddSubMenuItem(line, "").Disable()
 			}
 		}
-		q := systray.AddMenuItem("Quit", "Exit mikeTOTP")
+		q := systray.AddMenuItem(tr("Quit"), tr("Exit mikeTOTP"))
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -548,7 +587,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 				rows.setCopied("", time.Time{})
 				if current != nil {
 					if e := finishLease(s, b, *current); e != nil {
-						status.SetTitle("Clipboard clearing not confirmed")
+						status.SetTitle(tr("Clipboard clearing not confirmed"))
 						ok = false
 					}
 					current = nil
@@ -566,7 +605,7 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 			currentName := ""
 			startCopy := func(name string, old *Lease) {
 				pending = true
-				status.SetTitle("Preparing code…")
+				status.SetTitle(tr("Preparing code…"))
 				go func() {
 					l, e := copyAccount(ctx, s, b, name, old)
 					results <- copyResult{name, l, e, old != nil}
@@ -594,16 +633,16 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						finish() // the old code has expired
 					}
 					if errors.Is(r.err, errNotOwned) {
-						status.SetTitle(menuHint)
+						status.SetTitle(tr(menuHint))
 						continue
 					}
 					if r.err != nil {
-						status.SetTitle("Copy failed — see terminal")
+						status.SetTitle(tr("Copy failed — see terminal"))
 						fmt.Fprintln(os.Stderr, "Copy failed:", r.err)
 						if ctx.Err() == nil {
 							notify(soundFailed)
 							if popup.Load() {
-								showPopup("Could not copy "+r.name+" code", slices.Repeat([]string{"Nothing new was copied"}, popupSeconds)...)
+								showPopup(tr("Could not copy %s code", r.name), slices.Repeat([]string{tr("Nothing new was copied")}, popupSeconds)...)
 							}
 						}
 						continue
@@ -615,11 +654,11 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 					timer = time.NewTimer(time.Until(l.until))
 					deadline = timer.C
 					replaced = l.replaced
-					status.SetTitle(menuHint)
+					status.SetTitle(tr(menuHint))
 					rows.setCopied(r.name, l.until)
 					notify(copiedSound(time.Now(), l))
 					if popup.Load() {
-						displayPopup(r.name+" code copied", countdownSteps(time.Now(), l))
+						displayPopup(tr("%s code copied", r.name), countdownSteps(time.Now(), l))
 					}
 				case <-deadline:
 					if current != nil && current.refresh && !pending {
@@ -628,13 +667,13 @@ func runTray(parent context.Context, s Store, lockWait time.Duration) error {
 						continue
 					}
 					if finish() {
-						status.SetTitle(menuHint)
+						status.SetTitle(tr(menuHint))
 					}
 				case <-replaced:
 					stopTimer()
 					current = nil
 					rows.setCopied("", time.Time{})
-					status.SetTitle(menuHint)
+					status.SetTitle(tr(menuHint))
 				}
 			}
 		}()

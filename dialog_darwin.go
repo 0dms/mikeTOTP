@@ -5,6 +5,7 @@ package main
 #include <string.h>
 int askAccount(const char *title, const char *info, const char *button, int fields, char **name, char **secret, char **shortcut, const char *error);
 int confirmAction(const char *title, const char *info, const char *button, const char *cancel, int destructive);
+void setLabels(char **labels);
 void closeDialog(void);
 void showAbout(const char *version, const char *build, const char *info, const char *link);
 int captureShortcut(const char *shortcut);
@@ -14,6 +15,7 @@ static void wipe(char *s) { memset_s(s, strlen(s), 0, strlen(s)); free(s); }
 import "C"
 import (
 	"strings"
+	"sync"
 	"unsafe"
 )
 
@@ -23,9 +25,20 @@ const (
 	shortcutHelp    = "Press the keys you want, such as Control-Option-2 or F5. Leave it empty for no shortcut."
 )
 
+// setLabels gives the windows their fixed texts, which they keep.
+var setLabels = sync.OnceFunc(func() {
+	labels := [...]*C.char{
+		C.CString(tr("Cancel")), C.CString(tr("Name")), C.CString(tr("Secret")), C.CString(tr("Shortcut")),
+		C.CString(tr("Secret key or otpauth:// link")), C.CString(tr("Click, then press the keys")),
+		C.CString(tr("View on GitHub")),
+	}
+	C.setLabels(&labels[0])
+})
+
 // askAccount shows d filled with f and an optional problem to correct.
 // It returns false if the user cancelled.
 func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool) {
+	setLabels()
 	in := [3]*C.char{C.CString(f.name), C.CString(f.secret), C.CString(f.shortcut)}
 	text := [4]*C.char{C.CString(d.title), C.CString(d.info), C.CString(d.button), C.CString(problem)}
 	defer func() {
@@ -49,11 +62,12 @@ func askAccount(d dialogSpec, f accountForm, problem string) (accountForm, bool)
 }
 
 func confirmDelete(title, info string) bool {
-	return confirmAction(title, info, "Delete", "Cancel", 1)
+	return confirmAction(title, info, tr("Delete"), tr("Cancel"), 1)
 }
 
-func confirmUpdate(title, info string) bool {
-	return confirmAction(title, info, "Install", "Later", 0)
+// askChoice asks a question; cancel is the default.
+func askChoice(title, info, button, cancel string) bool {
+	return confirmAction(title, info, button, cancel, 0)
 }
 
 func confirmAction(title, info, button, cancel string, destructive C.int) bool {
@@ -69,7 +83,8 @@ func confirmAction(title, info, button, cancel string, destructive C.int) bool {
 func closeDialog() { C.closeDialog() }
 
 func showAbout() {
-	text := [4]*C.char{C.CString(strings.TrimSpace(versionFile)), C.CString(revision), C.CString(aboutText), C.CString(projectURL)}
+	setLabels()
+	text := [4]*C.char{C.CString(strings.TrimSpace(versionFile)), C.CString(revision), C.CString(tr(aboutText)), C.CString(projectURL)}
 	C.showAbout(text[0], text[1], text[2], text[3])
 	for _, s := range text {
 		C.free(unsafe.Pointer(s))
